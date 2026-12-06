@@ -1,0 +1,1167 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wisdom Library | Admin Panel</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0b1530;
+  color: #fff;
+}
+
+.container {
+  max-width: 1200px;
+  margin: auto;
+  padding: 20px;
+}
+
+header {
+  padding: 20px;
+  background: #17264b;
+  border-radius: 15px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+header h2 {
+  margin: 0;
+  color: #72d5ff;
+}
+
+.card {
+  background: #17264b;
+  border: 1px solid #30436d;
+  padding: 20px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+
+h3 {
+  color: #72d5ff;
+  margin-top: 0;
+}
+
+input, select {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0 15px;
+  border: 1px solid #465a85;
+  border-radius: 8px;
+  background: #0c1936;
+  color: white;
+  font-size: 15px;
+}
+
+button {
+  border: none;
+  padding: 11px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+  margin: 4px;
+  color: white;
+}
+
+.primary {
+  background: #1677e8;
+}
+
+.success {
+  background: #168b55;
+}
+
+.danger {
+  background: #d83c4c;
+}
+
+.warning {
+  background: #bd8120;
+}
+
+.secondary {
+  background: #465a85;
+}
+
+button:hover {
+  opacity: .85;
+}
+
+.full {
+  width: 100%;
+  margin: 5px 0;
+}
+
+#dashboard {
+  display: none;
+}
+
+#loginBox {
+  max-width: 420px;
+  margin: 70px auto;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat {
+  background: #20345e;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.stat h2 {
+  color: #72d5ff;
+  margin: 8px 0;
+  font-size: 28px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+}
+
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #35486f;
+  text-align: left;
+  font-size: 14px;
+}
+
+th {
+  background: #20345e;
+  color: #72d5ff;
+}
+
+.active {
+  color: #48e69a;
+  font-weight: bold;
+}
+
+.inactive {
+  color: #ff7373;
+  font-weight: bold;
+}
+
+.expired {
+  color: #ffb44c;
+  font-weight: bold;
+}
+
+.actions {
+  min-width: 240px;
+}
+
+#message {
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  display: none;
+  white-space: pre-wrap;
+}
+
+.note {
+  color: #c0cce3;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media(max-width:600px) {
+  .container {
+    padding: 10px;
+  }
+  header {
+    padding: 15px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- ADMIN LOGIN -->
+
+<div class="card" id="loginBox">
+
+  <h2 style="text-align:center;color:#72d5ff">
+    WISDOM LIBRARY
+  </h2>
+
+  <h3 style="text-align:center">
+    Admin Login
+  </h3>
+
+  <form id="loginForm">
+
+    <label>Email Address</label>
+    <input type="email" id="adminEmail"
+      placeholder="Admin Email" required>
+
+    <label>Password</label>
+    <input type="password" id="adminPassword"
+      placeholder="Admin Password" required>
+
+    <button class="primary full" type="submit">
+      Login to Admin Panel
+    </button>
+
+  </form>
+
+</div>
+
+
+<!-- ADMIN DASHBOARD -->
+
+<div id="dashboard">
+
+<header>
+
+  <div>
+    <h2>WISDOM LIBRARY</h2>
+    <small>License Management Admin Panel</small>
+  </div>
+
+  <button class="danger" id="logoutBtn">
+    Logout
+  </button>
+
+</header>
+
+
+<div id="message"></div>
+
+
+<!-- STATISTICS -->
+
+<div class="stats">
+
+  <div class="stat">
+    Total Customers
+    <h2 id="totalCount">0</h2>
+  </div>
+
+  <div class="stat">
+    Active Licenses
+    <h2 id="activeCount">0</h2>
+  </div>
+
+  <div class="stat">
+    Deactivated
+    <h2 id="inactiveCount">0</h2>
+  </div>
+
+  <div class="stat">
+    Expired
+    <h2 id="expiredCount">0</h2>
+  </div>
+
+</div>
+
+
+<!-- ADD CUSTOMER -->
+
+<div class="card">
+
+  <h3>+ Add New Customer</h3>
+
+  <form id="customerForm">
+
+    <label>Customer Name</label>
+    <input type="text" id="customerName"
+      placeholder="Customer Name" required>
+
+    <label>Customer Email</label>
+    <input type="email" id="customerEmail"
+      placeholder="Customer Email" required>
+
+    <label>Customer Password</label>
+    <input type="password" id="customerPassword"
+      placeholder="Minimum 6 characters"
+      minlength="6" required>
+
+    <label>License Plan</label>
+
+    <select id="licensePlan">
+      <option value="6">6 Months</option>
+      <option value="12">1 Year</option>
+      <option value="custom">Custom Expiry Date</option>
+    </select>
+
+    <div id="customDateBox" style="display:none">
+
+      <label>Custom Expiry Date</label>
+      <input type="date" id="customExpiry">
+
+    </div>
+
+    <button class="success full" type="submit"
+      id="addCustomerBtn">
+      Create Customer & Activate License
+    </button>
+
+  </form>
+
+  <p class="note">
+    ग्राहक का Authentication अकाउंट और License
+    रिकॉर्ड दोनों बनाए जाएँगे। ग्राहक के लिए
+    Device Limit: 1 Mobile + 1 Desktop रहेगी।
+  </p>
+
+</div>
+
+
+<!-- CUSTOMER LIST -->
+
+<div class="card">
+
+  <h3>Customer License Management</h3>
+
+  <input type="text" id="searchCustomer"
+    placeholder="Search by Name or Email">
+
+  <button class="primary" id="refreshBtn">
+    Refresh Customer List
+  </button>
+
+  <div class="table-wrap">
+
+    <table>
+
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Expiry Date</th>
+          <th>Status</th>
+          <th>Mobile Device</th>
+          <th>Desktop Device</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody id="customerTable">
+
+        <tr>
+          <td colspan="7">Loading...</td>
+        </tr>
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+</div>
+
+<div class="card">
+  <h3>Important Information</h3>
+  <p class="note">
+    1. प्रत्येक ग्राहक के लिए एक मोबाइल और एक डेस्कटॉप की अनुमति है।<br>
+    2. Device Reset करने पर पुरानी Device ID खाली हो जाएगी।<br>
+    3. Deactivate करने पर ग्राहक का License बंद होगा।<br>
+    4. Expiry Date निकलने पर ग्राहक का License expired माना जाएगा।<br>
+    5. Delete बटन Firestore License रिकॉर्ड हटाता है,
+    Firebase Authentication अकाउंट नहीं।
+  </p>
+</div>
+
+</div>
+</div>
+
+
+<!-- FIREBASE SDK -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+
+<script>
+
+// =====================================
+// FIREBASE CONFIGURATION
+// =====================================
+
+const firebaseConfig = {
+
+  apiKey: "AIzaSyCStpHWLHFqYq3QcSoiBNtW-ja5o58oxdc",
+
+  authDomain: "wisdom-library-1480b.firebaseapp.com",
+
+  projectId: "wisdom-library-1480b",
+
+  storageBucket: "wisdom-library-1480b.firebasestorage.app",
+
+  messagingSenderId: "757213612817",
+
+  appId: "1:757213612817:web:44180d96fa8a2aa252dab0",
+
+  measurementId: "G-M52SY22B8X"
+
+};
+
+
+// =====================================
+// INITIALIZE FIREBASE
+// =====================================
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+
+const db = firebase.firestore();
+
+const licenses = db.collection("userLicenses");
+
+
+// Secondary App: Customer Authentication
+// इससे Admin Login बना रहेगा।
+
+const secondaryApp =
+  firebase.initializeApp(firebaseConfig, "CustomerCreator");
+
+const secondaryAuth = secondaryApp.auth();
+
+
+// =====================================
+// ADMIN UID
+// =====================================
+
+const ADMIN_UID = "mV3gTCz1tDfEZhLEakdRJM6S9Wy1";
+
+
+// =====================================
+// ELEMENTS
+// =====================================
+
+const loginBox = document.getElementById("loginBox");
+
+const dashboard = document.getElementById("dashboard");
+
+const messageBox = document.getElementById("message");
+
+let customerData = [];
+
+
+// =====================================
+// MESSAGE
+// =====================================
+
+function showMessage(message, type = "success") {
+
+  messageBox.style.display = "block";
+
+  messageBox.style.background =
+    type === "error" ? "#792d3b" : "#176344";
+
+  messageBox.textContent = message;
+
+}
+
+
+// =====================================
+// DATE FUNCTIONS
+// =====================================
+
+function todayString() {
+
+  const d = new Date();
+
+  const year = d.getFullYear();
+
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+
+  const day = String(d.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+
+}
+
+
+function addMonths(dateString, months) {
+
+  const [year, month, day] =
+    dateString.split("-").map(Number);
+
+  const result = new Date(
+    Date.UTC(year, month - 1 + months, 1)
+  );
+
+  const lastDay = new Date(
+    Date.UTC(
+      result.getUTCFullYear(),
+      result.getUTCMonth() + 1,
+      0
+    )
+  ).getUTCDate();
+
+  result.setUTCDate(Math.min(day, lastDay));
+
+  return result.toISOString().slice(0, 10);
+
+}
+
+
+function calculateExpiry(plan, customDate) {
+
+  if (plan === "custom") {
+    return customDate;
+  }
+
+  return addMonths(todayString(), Number(plan));
+
+}
+
+
+function isExpired(expiryDate) {
+
+  return expiryDate < todayString();
+
+}
+
+
+// =====================================
+// LOGIN
+// =====================================
+
+document.getElementById("loginForm")
+.addEventListener("submit", async function(e) {
+
+  e.preventDefault();
+
+  const email =
+    document.getElementById("adminEmail").value.trim();
+
+  const password =
+    document.getElementById("adminPassword").value;
+
+  try {
+
+    await auth.signInWithEmailAndPassword(email, password);
+
+  } catch(error) {
+
+    showMessage(error.message, "error");
+
+  }
+
+});
+
+
+// =====================================
+// AUTH STATE
+// =====================================
+
+auth.onAuthStateChanged(async function(user) {
+
+  if (!user) {
+
+    loginBox.style.display = "block";
+
+    dashboard.style.display = "none";
+
+    return;
+
+  }
+
+  if (user.uid !== ADMIN_UID) {
+
+    await auth.signOut();
+
+    loginBox.style.display = "block";
+
+    dashboard.style.display = "none";
+
+    alert("Access Denied! केवल Admin Login कर सकता है।");
+
+    return;
+
+  }
+
+  loginBox.style.display = "none";
+
+  dashboard.style.display = "block";
+
+  await loadCustomers();
+
+});
+
+
+// =====================================
+// LOGOUT
+// =====================================
+
+document.getElementById("logoutBtn")
+.addEventListener("click", async function() {
+
+  await auth.signOut();
+
+});
+
+
+// =====================================
+// LICENSE PLAN
+// =====================================
+
+document.getElementById("licensePlan")
+.addEventListener("change", function() {
+
+  const customBox =
+    document.getElementById("customDateBox");
+
+  customBox.style.display =
+    this.value === "custom" ? "block" : "none";
+
+});
+
+
+// =====================================
+// ADD CUSTOMER
+// =====================================
+
+document.getElementById("customerForm")
+.addEventListener("submit", async function(e) {
+
+  e.preventDefault();
+
+  const name =
+    document.getElementById("customerName").value.trim();
+
+  const email =
+    document.getElementById("customerEmail").value.trim();
+
+  const password =
+    document.getElementById("customerPassword").value;
+
+  const plan =
+    document.getElementById("licensePlan").value;
+
+  const customDate =
+    document.getElementById("customExpiry").value;
+
+  if (plan === "custom") {
+
+    if (!customDate || customDate < todayString()) {
+
+      showMessage(
+        "कृपया आज या भविष्य की सही Expiry Date चुनें।",
+        "error"
+      );
+
+      return;
+
+    }
+
+  }
+
+  const expiryDate = calculateExpiry(plan, customDate);
+
+  const btn = document.getElementById("addCustomerBtn");
+
+  btn.disabled = true;
+
+  btn.textContent = "Creating Customer...";
+
+  try {
+
+    // Secondary Authentication Account
+
+    const result =
+      await secondaryAuth.createUserWithEmailAndPassword(
+        email,
+        password
+      );
+
+    const uid = result.user.uid;
+
+    // Firestore License Record
+
+    await licenses.doc(uid).set({
+
+      name: name,
+
+      email: email,
+
+      role: "customer",
+
+      active: true,
+
+      expiryDate: expiryDate,
+
+      mobileDeviceId: "",
+
+      desktopDeviceId: "",
+
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+
+    });
+
+    await secondaryAuth.signOut();
+
+    this.reset();
+
+    document.getElementById("customDateBox").style.display = "none";
+
+    showMessage(
+      "ग्राहक सफलतापूर्वक बन गया!\nLicense Expiry: " + expiryDate
+    );
+
+    await loadCustomers();
+
+  } catch(error) {
+
+    showMessage(
+      "Customer Creation Error: " + error.message +
+      "\nयदि Authentication अकाउंट बन गया लेकिन Firestore में रिकॉर्ड नहीं बना, तो उस ईमेल को दोबारा बनाने से पहले जाँच करें।",
+      "error"
+    );
+
+  } finally {
+
+    btn.disabled = false;
+
+    btn.textContent = "Create Customer & Activate License";
+
+  }
+
+});
+
+
+// =====================================
+// LOAD CUSTOMERS
+// =====================================
+
+async function loadCustomers() {
+
+  const tbody = document.getElementById("customerTable");
+
+  tbody.innerHTML =
+    '<tr><td colspan="7">Loading...</td></tr>';
+
+  try {
+
+    const snapshot = await licenses.get();
+
+    customerData = [];
+
+    snapshot.forEach(doc => {
+
+      const data = doc.data();
+
+      if (data.role !== "admin") {
+
+        customerData.push({
+
+          uid: doc.id,
+
+          ...data
+
+        });
+
+      }
+
+    });
+
+    renderCustomers();
+
+    updateStats();
+
+  } catch(error) {
+
+    tbody.innerHTML =
+      '<tr><td colspan="7">Error: ' +
+      escapeHTML(error.message) +
+      '</td></tr>';
+
+    showMessage(error.message, "error");
+
+  }
+
+}
+
+
+// =====================================
+// HTML ESCAPE
+// =====================================
+
+function escapeHTML(value) {
+
+  return String(value ?? "").replace(/[&<>"']/g, function(char) {
+
+    return {
+
+      "&": "&amp;",
+
+      "<": "&lt;",
+
+      ">": "&gt;",
+
+      '"': "&quot;",
+
+      "'": "&#39;"
+
+    }[char];
+
+  });
+
+}
+
+
+// =====================================
+// RENDER CUSTOMER TABLE
+// =====================================
+
+function renderCustomers() {
+
+  const tbody = document.getElementById("customerTable");
+
+  const search =
+    document.getElementById("searchCustomer")
+    .value.toLowerCase().trim();
+
+  const filtered = customerData.filter(c => {
+
+    return (
+
+      (c.name || "").toLowerCase().includes(search) ||
+
+      (c.email || "").toLowerCase().includes(search)
+
+    );
+
+  });
+
+  if (!filtered.length) {
+
+    tbody.innerHTML =
+      '<tr><td colspan="7">No Customers Found</td></tr>';
+
+    return;
+
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+
+    const expired = isExpired(c.expiryDate || "0000-00-00");
+
+    let status = "";
+
+    if (expired) {
+
+      status = '<span class="expired">EXPIRED</span>';
+
+    } else if (c.active) {
+
+      status = '<span class="active">ACTIVE</span>';
+
+    } else {
+
+      status = '<span class="inactive">DEACTIVATED</span>';
+
+    }
+
+    return `
+
+      <tr>
+
+        <td>${escapeHTML(c.name)}</td>
+
+        <td>${escapeHTML(c.email)}</td>
+
+        <td>${escapeHTML(c.expiryDate)}</td>
+
+        <td>${status}</td>
+
+        <td>${c.mobileDeviceId ? "Registered" : "Empty"}</td>
+
+        <td>${c.desktopDeviceId ? "Registered" : "Empty"}</td>
+
+        <td class="actions">
+
+          <button class="${c.active ? "danger" : "success"}"
+            data-action="toggle"
+            data-uid="${escapeHTML(c.uid)}">
+            ${c.active ? "Deactivate" : "Activate"}
+          </button>
+
+          <button class="primary"
+            data-action="extend6"
+            data-uid="${escapeHTML(c.uid)}">
+            +6 Months
+          </button>
+
+          <button class="primary"
+            data-action="extend12"
+            data-uid="${escapeHTML(c.uid)}">
+            +1 Year
+          </button>
+
+          <button class="warning"
+            data-action="custom"
+            data-uid="${escapeHTML(c.uid)}">
+            Custom Date
+          </button>
+
+          <button class="warning"
+            data-action="reset"
+            data-uid="${escapeHTML(c.uid)}">
+            Reset Devices
+          </button>
+
+          <button class="danger"
+            data-action="delete"
+            data-uid="${escapeHTML(c.uid)}">
+            Delete
+          </button>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  }).join("");
+
+}
+
+
+// =====================================
+// STATISTICS
+// =====================================
+
+function updateStats() {
+
+  const total = customerData.length;
+
+  const expired = customerData.filter(c =>
+    isExpired(c.expiryDate || "0000-00-00")
+  ).length;
+
+  const active = customerData.filter(c =>
+    c.active && !isExpired(c.expiryDate || "0000-00-00")
+  ).length;
+
+  const inactive = total - active - expired;
+
+  document.getElementById("totalCount").textContent = total;
+
+  document.getElementById("activeCount").textContent = active;
+
+  document.getElementById("inactiveCount").textContent = inactive;
+
+  document.getElementById("expiredCount").textContent = expired;
+
+}
+
+
+// =====================================
+// CUSTOMER ACTIONS
+// =====================================
+
+document.getElementById("customerTable")
+.addEventListener("click", async function(e) {
+
+  const btn = e.target.closest("button[data-action]");
+
+  if (!btn) return;
+
+  const uid = btn.dataset.uid;
+
+  const action = btn.dataset.action;
+
+  const customer = customerData.find(c => c.uid === uid);
+
+  if (!customer) return;
+
+  try {
+
+    if (action === "toggle") {
+
+      const newStatus = !customer.active;
+
+      if (!confirm(
+        newStatus
+          ? "इस ग्राहक का License Activate करें?"
+          : "इस ग्राहक का License Deactivate करें?"
+      )) return;
+
+      await licenses.doc(uid).update({
+
+        active: newStatus
+
+      });
+
+      showMessage("License Status Updated Successfully");
+
+    }
+
+
+    else if (action === "extend6" || action === "extend12") {
+
+      const months = action === "extend6" ? 6 : 12;
+
+      const baseDate =
+
+        customer.expiryDate > todayString()
+          ? customer.expiryDate
+          : todayString();
+
+      const newExpiry = addMonths(baseDate, months);
+
+      if (!confirm(
+        "पुरानी Expiry: " + customer.expiryDate +
+        "\nनई Expiry: " + newExpiry +
+        "\nक्या आप जारी रखना चाहते हैं?"
+      )) return;
+
+      await licenses.doc(uid).update({
+
+        expiryDate: newExpiry,
+
+        active: true
+
+      });
+
+      showMessage("License Extended: " + newExpiry);
+
+    }
+
+
+    else if (action === "custom") {
+
+      const newExpiry = prompt(
+        "नई Expiry Date लिखें (YYYY-MM-DD)",
+        customer.expiryDate
+      );
+
+      if (newExpiry === null) return;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newExpiry)) {
+
+        alert("सही Date Format लिखें: YYYY-MM-DD");
+
+        return;
+
+      }
+
+      const parsed = new Date(newExpiry + "T00:00:00Z");
+
+      if (
+        Number.isNaN(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== newExpiry
+      ) {
+
+        alert("Invalid Date");
+
+        return;
+
+      }
+
+      if (!confirm("नई Expiry Date: " + newExpiry + "\nजारी रखें?")) return;
+
+      await licenses.doc(uid).update({
+
+        expiryDate: newExpiry,
+
+        active: true
+
+      });
+
+      showMessage("Custom License Updated");
+
+    }
+
+
+    else if (action === "reset") {
+
+      if (!confirm(
+        "इस ग्राहक की Mobile और Desktop दोनों Device IDs Reset करें?"
+      )) return;
+
+      await licenses.doc(uid).update({
+
+        mobileDeviceId: "",
+
+        desktopDeviceId: ""
+
+      });
+
+      showMessage("दोनों Devices Reset हो गए!");
+
+    }
+
+
+    else if (action === "delete") {
+
+      if (!confirm(
+        "क्या आप " + customer.name +
+        " का Firestore License रिकॉर्ड Delete करना चाहते हैं?\n\n" +
+        "ध्यान दें: Firebase Authentication अकाउंट नहीं हटेगा।"
+      )) return;
+
+      await licenses.doc(uid).delete();
+
+      showMessage(
+        "License Record Deleted.\nAuthentication अकाउंट अभी Firebase में मौजूद है।"
+      );
+
+    }
+
+    await loadCustomers();
+
+  } catch(error) {
+
+    showMessage(
+      "Action Failed: " + error.message,
+      "error"
+    );
+
+  }
+
+});
+
+
+// =====================================
+// SEARCH
+// =====================================
+
+document.getElementById("searchCustomer")
+.addEventListener("input", renderCustomers);
+
+
+// =====================================
+// REFRESH
+// =====================================
+
+document.getElementById("refreshBtn")
+.addEventListener("click", loadCustomers);
+
+
+</script>
+
+</body>
+</html>
