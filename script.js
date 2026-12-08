@@ -367,41 +367,42 @@ document.addEventListener('DOMContentLoaded', startApp);
 window.editSeat=editSeat;window.closeModal=closeModal;window.saveSeat=saveSeat;window.deleteSeat=deleteSeat;window.openSMS=openSMS;window.openWhatsApp=openWhatsApp;window.restoreDataFromAndroid=restoreDataFromAndroid;window.downloadPDF=downloadPDF;window.downloadOverduePDF=downloadOverduePDF;window.downloadStudentPhotoListPDF=downloadStudentPhotoListPDF;window.downloadStudentPhotosPDF=downloadStudentPhotosPDF;window.showNotifications=showNotifications;window.updateOverdueRemarks=updateOverdueRemarks;
 
 window.showPage=showPage;
+
 /* =========================================
    WISDOM LIBRARY - MONTHLY DASHBOARD STATS
+   New Admission + Monthly Revenue
 ========================================= */
 
 function updateMonthlyDashboardStats() {
   const now = new Date();
 
-  // Current month in YYYY-MM format
   const currentMonth =
     now.getFullYear() + "-" +
     String(now.getMonth() + 1).padStart(2, "0");
 
-  // 1. Count new admissions from seats
+  // 1. NEW ADMISSIONS
+  // Count only occupied seats having admission date
+  // in the current month.
+
   let newAdmissions = 0;
 
   try {
-    const savedSeats = JSON.parse(
-      localStorage.getItem("seats") || "[]"
-    );
+    newAdmissions = seats.filter(seat => {
+      return (
+        seat &&
+        typeof seat.name === "string" &&
+        seat.name.trim() !== "" &&
+        typeof seat.admissionDate === "string" &&
+        seat.admissionDate.substring(0, 7) === currentMonth
+      );
+    }).length;
 
-    if (Array.isArray(savedSeats)) {
-      newAdmissions = savedSeats.filter(seat => {
-        return (
-          seat &&
-          seat.name &&
-          typeof seat.admissionDate === "string" &&
-          seat.admissionDate.substring(0, 7) === currentMonth
-        );
-      }).length;
-    }
   } catch (error) {
-    console.error("Admission data error:", error);
+    console.error("Admission calculation error:", error);
   }
 
-  // 2. Calculate revenue from payments
+  // 2. MONTHLY REVENUE
+
   let monthlyRevenue = 0;
 
   try {
@@ -422,11 +423,13 @@ function updateMonthlyDashboardStats() {
         }
       });
     });
+
   } catch (error) {
-    console.error("Payment data error:", error);
+    console.error("Revenue calculation error:", error);
   }
 
-  // 3. Update dashboard cards
+  // 3. UPDATE DASHBOARD
+
   const admissionElement = document.getElementById(
     "newAdmissionsStat"
   );
@@ -445,22 +448,19 @@ function updateMonthlyDashboardStats() {
   }
 }
 
-// Update when dashboard opens or becomes active
+// Refresh dashboard statistics
 document.addEventListener("DOMContentLoaded", () => {
   updateMonthlyDashboardStats();
 });
 
-// Update when another tab changes localStorage
+// Refresh after seat/payment changes
 window.addEventListener("storage", event => {
   if (event.key === "seats" || event.key === "payments") {
     updateMonthlyDashboardStats();
   }
 });
 
-// Update when returning to dashboard tab
-window.addEventListener("focus", () => {
-  updateMonthlyDashboardStats();
-});
+window.addEventListener("focus", updateMonthlyDashboardStats);
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
