@@ -1,301 +1,1062 @@
-/* Wisdom Library Advanced Dashboard - preserves existing localStorage key: seats */
+/* Wisdom Library Advanced Dashboard
+   Permanent Admission History + existing dashboard features
+   Existing localStorage keys preserved: seats, payments
+   New localStorage key: admissionHistory
+*/
 'use strict';
+
 const DEFAULT_SEAT_COUNT = 56;
 let seats = loadSeats();
+let admissionHistory = loadAdmissionHistory();
 let editIndex = null;
 let currentFilter = 'all';
 let toastTimer = null;
 const $ = id => document.getElementById(id);
 
-function loadSeats(){
-  try{
+/* ---------------- SEAT DATA ---------------- */
+
+function emptySeat(seatNo) {
+  return {
+    seatNo, name: '', mobile: '', admissionDate: '', months: '',
+    dueDate: '', fees: '', photo: '', outstanding: '', remark: '',
+    studentId: ''
+  };
+}
+
+function normalizeSeat(s, i) {
+  return {
+    ...emptySeat(Number(s?.seatNo) || i + 1),
+    ...(s || {}),
+    seatNo: Number(s?.seatNo) || i + 1,
+    name: s?.name || '',
+    mobile: s?.mobile || '',
+    admissionDate: s?.admissionDate || '',
+    months: s?.months || '',
+    dueDate: s?.dueDate || '',
+    fees: s?.fees || '',
+    photo: s?.photo || '',
+    outstanding: s?.outstanding || '',
+    remark: s?.remark || '',
+    studentId: s?.studentId || ''
+  };
+}
+
+function loadSeats() {
+  try {
     const saved = JSON.parse(localStorage.getItem('seats') || 'null');
-    if(Array.isArray(saved)){
-      const normalized = saved.map((s,i)=>({
-        seatNo:Number(s.seatNo)||i+1,name:s.name||'',mobile:s.mobile||'',
-        admissionDate:s.admissionDate||'',months:s.months||'',dueDate:s.dueDate||'',
-        fees:s.fees||'',photo:s.photo||'',outstanding:s.outstanding||'',remark:s.remark||''
-      }));
-      for(let i=normalized.length;i<DEFAULT_SEAT_COUNT;i++) normalized.push(emptySeat(i+1));
+    if (Array.isArray(saved)) {
+      const normalized = saved.map(normalizeSeat);
+      for (let i = normalized.length; i < DEFAULT_SEAT_COUNT; i++) {
+        normalized.push(emptySeat(i + 1));
+      }
       return normalized;
     }
-  }catch(e){console.warn('Could not read saved seats',e);}
-  return Array.from({length:DEFAULT_SEAT_COUNT},(_,i)=>emptySeat(i+1));
+  } catch (e) {
+    console.warn('Could not read saved seats', e);
+  }
+  return Array.from({ length: DEFAULT_SEAT_COUNT }, (_, i) => emptySeat(i + 1));
 }
-function emptySeat(seatNo){return {seatNo,name:'',mobile:'',admissionDate:'',months:'',dueDate:'',fees:'',photo:'',outstanding:'',remark:''};}
-function saveToStorage(){localStorage.setItem('seats',JSON.stringify(seats));}
-function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function localDateString(date=new Date()){const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');return `${y}-${m}-${d}`;}
-function dateOnly(dateStr){if(!dateStr)return null;const [y,m,d]=dateStr.split('-').map(Number);if(!y||!m||!d)return null;return new Date(y,m-1,d);}
-function dayDifference(dueDate){const due=dateOnly(dueDate);if(!due)return null;const today=dateOnly(localDateString());return Math.round((due-today)/86400000);}
-function getStatus(dueDate){
-  const diff=dayDifference(dueDate);
-  if(diff===null)return {text:'',class:'',priority:3,diff:null};
-  if(diff<0)return {text:`Overdue ${Math.abs(diff)} days`,class:'overdue',priority:1,diff};
-  if(diff<=3)return {text:diff===0?'Due today':`Due in ${diff} day${diff===1?'':'s'}`,class:'due',priority:2,diff};
-  return {text:'',class:'',priority:3,diff};
+
+function saveToStorage() {
+  localStorage.setItem('seats', JSON.stringify(seats));
 }
-function updateStats(){
-  const filled=seats.filter(s=>s.name&&s.name.trim()).length;
-  const alerts=seats.filter(s=>{const st=getStatus(s.dueDate);return st.priority<3&&s.name&&s.name.trim();}).length;
-  $('totalSeatsStat').textContent=seats.length;
-  $('filledSeatsStat').textContent=filled;
-  $('emptySeatsStat').textContent=seats.length-filled;
-  $('feeAlertsStat').textContent=alerts;
-  $('alertCount').textContent=`${alerts} alert${alerts===1?'':'s'}`;
+
+function createId(prefix = 'adm') {
+  if (window.crypto?.randomUUID) return `${prefix}_${window.crypto.randomUUID()}`;
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
-function studentInitial(name){return (String(name||'').trim().charAt(0)||'S').toUpperCase();}
-function renderSeats(showEmptyOnly=false,filter=currentFilter){
-  currentFilter=filter;
-  const grid=$('seatGrid');if(!grid)return;
-  grid.innerHTML='';
-  grid.classList.toggle('grid-view',showEmptyOnly);
-  grid.classList.toggle('show-all',!showEmptyOnly);
-  const ordered=[...seats].sort((a,b)=>getStatus(a.dueDate).priority-getStatus(b.dueDate).priority||a.seatNo-b.seatNo);
-  ordered.forEach(seat=>{
-    const isEmpty=!seat.name||!seat.name.trim();
-    if(filter==='empty'&&!isEmpty)return;
-    if(filter==='filled'&&isEmpty)return;
-    const status=getStatus(seat.dueDate);
-    const card=document.createElement('article');
-    card.className=`seat-card ${isEmpty?'empty':'occupied'} ${status.class}`;
-    card.setAttribute('role','button');card.setAttribute('tabindex','0');
-    card.setAttribute('aria-label',`Seat ${seat.seatNo}${isEmpty?', empty':`, ${seat.name}`}`);
-    card.addEventListener('click',()=>editSeatByNo(seat.seatNo));
-    card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();editSeatByNo(seat.seatNo);}});
-    const stateText=isEmpty?'Available':status.priority===1?'Overdue':status.priority===2?'Due soon':'Occupied';
-    if(showEmptyOnly){
-      card.innerHTML=`<div class="seat-card-head"><span class="seat-number">${seat.seatNo}</span></div>`;
-    }else if(isEmpty){
-      card.innerHTML=`<div class="seat-card-head"><span class="seat-number">SEAT ${seat.seatNo}</span><span class="seat-state empty">Available</span></div><div class="student-row"><div class="student-initial">＋</div><div><div class="student-name">Empty Seat</div><div class="student-mobile">Tap to add student</div></div></div><div class="seat-card-footer"><span class="remark-text">Ready for admission</span><button class="mini-edit" type="button">Add Student</button></div>`;
-      card.querySelector('button').addEventListener('click',e=>{e.stopPropagation();editSeatByNo(seat.seatNo);});
-    }else{
-      const photo=seat.photo?`<img class="student-photo" src="${escapeHTML(seat.photo)}" alt="Student photo" onerror="this.style.display='none'">`:`<div class="student-initial">${escapeHTML(studentInitial(seat.name))}</div>`;
-      card.innerHTML=`
+
+function isOccupied(seat) {
+  return !!(seat && String(seat.name || '').trim());
+}
+
+function sameStudent(oldSeat, newSeat) {
+  const oldMobile = String(oldSeat.mobile || '').replace(/\D/g, '');
+  const newMobile = String(newSeat.mobile || '').replace(/\D/g, '');
+
+  // If both mobile numbers exist, they are the strongest available identity.
+  if (oldMobile && newMobile) return oldMobile === newMobile;
+
+  // If mobile is missing on either side, use the name as a fallback.
+  return String(oldSeat.name || '').trim().toLowerCase() ===
+         String(newSeat.name || '').trim().toLowerCase();
+}
+
+/* ---------------- PERMANENT ADMISSION HISTORY ---------------- */
+
+function loadAdmissionHistory() {
+  let history = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('admissionHistory') || '[]');
+    if (Array.isArray(saved)) history = saved;
+  } catch (e) {
+    console.warn('Could not read admission history', e);
+  }
+
+  history = history.map(record => ({
+    id: record.id || createId('adm'),
+    studentId: record.studentId || record.id || createId('student'),
+    seatNo: Number(record.seatNo) || '',
+    name: record.name || '',
+    mobile: record.mobile || '',
+    admissionDate: record.admissionDate || '',
+    months: record.months || '',
+    dueDate: record.dueDate || '',
+    fees: record.fees || '',
+    status: record.status || 'active',
+    leftDate: record.leftDate || '',
+    createdAt: record.createdAt || new Date().toISOString()
+  }));
+
+  // Reconnect current occupied seats to their active history records.
+  seats.forEach(seat => {
+    if (!isOccupied(seat)) return;
+
+    let record = history.find(r =>
+      r.status === 'active' &&
+      r.seatNo === seat.seatNo &&
+      sameStudent(
+        { name: r.name, mobile: r.mobile },
+        { name: seat.name, mobile: seat.mobile }
+      )
+    );
+
+    if (!record && seat.studentId) {
+      record = history.find(r => r.status === 'active' && r.studentId === seat.studentId);
+    }
+
+    if (record) {
+      seat.studentId = record.studentId;
+      record.seatNo = seat.seatNo;
+      record.name = seat.name;
+      record.mobile = seat.mobile;
+    } else {
+      // One-time migration for students already present before history existed.
+      seat.studentId = seat.studentId || createId('student');
+      history.push(makeAdmissionRecord(seat, true));
+    }
+  });
+
+  localStorage.setItem('admissionHistory', JSON.stringify(history));
+  saveToStorage();
+  return history;
+}
+
+function makeAdmissionRecord(seat, legacy = false) {
+  return {
+    id: createId('adm'),
+    studentId: seat.studentId || createId('student'),
+    seatNo: Number(seat.seatNo) || '',
+    name: String(seat.name || '').trim(),
+    mobile: String(seat.mobile || '').trim(),
+    admissionDate: seat.admissionDate || localDateString(),
+    months: seat.months || '',
+    dueDate: seat.dueDate || '',
+    fees: seat.fees || '',
+    status: 'active',
+    leftDate: '',
+    legacy: !!legacy,
+    createdAt: new Date().toISOString()
+  };
+}
+
+function saveAdmissionHistory() {
+  localStorage.setItem('admissionHistory', JSON.stringify(admissionHistory));
+}
+
+function findActiveAdmission(studentId) {
+  return admissionHistory.find(r => r.status === 'active' && r.studentId === studentId);
+}
+
+function addAdmission(seat) {
+  seat.studentId = createId('student');
+  admissionHistory.push(makeAdmissionRecord(seat));
+  saveAdmissionHistory();
+}
+
+function closeAdmission(seat, leftDate = localDateString()) {
+  if (!seat?.studentId) return;
+  const record = findActiveAdmission(seat.studentId);
+  if (record) {
+    record.status = 'left';
+    record.leftDate = leftDate;
+    record.seatNo = seat.seatNo;
+    record.name = seat.name || record.name;
+    record.mobile = seat.mobile || record.mobile;
+  }
+  saveAdmissionHistory();
+}
+
+function syncActiveAdmission(seat) {
+  let record = findActiveAdmission(seat.studentId);
+  if (!record) {
+    // Safety fallback if an active student has no linked history record.
+    if (!seat.studentId) seat.studentId = createId('student');
+    record = makeAdmissionRecord(seat, true);
+    admissionHistory.push(record);
+  }
+  // Keep the original admissionDate unchanged; renewals must not rewrite history.
+  record.seatNo = seat.seatNo;
+  record.name = seat.name;
+  record.mobile = seat.mobile;
+  record.months = seat.months;
+  record.dueDate = seat.dueDate;
+  record.fees = seat.fees;
+  saveAdmissionHistory();
+}
+
+/* ---------------- COMMON HELPERS ---------------- */
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function localDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function dateOnly(dateStr) {
+  if (!dateStr) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+function dayDifference(dueDate) {
+  const due = dateOnly(dueDate);
+  if (!due) return null;
+  const today = dateOnly(localDateString());
+  return Math.round((due - today) / 86400000);
+}
+
+function getStatus(dueDate) {
+  const diff = dayDifference(dueDate);
+  if (diff === null) return { text: '', class: '', priority: 3, diff: null };
+  if (diff < 0) return { text: `Overdue ${Math.abs(diff)} days`, class: 'overdue', priority: 1, diff };
+  if (diff <= 3) return { text: diff === 0 ? 'Due today' : `Due in ${diff} day${diff === 1 ? '' : 's'}`, class: 'due', priority: 2, diff };
+  return { text: '', class: '', priority: 3, diff };
+}
+
+function updateStats() {
+  const filled = seats.filter(isOccupied).length;
+  const alerts = seats.filter(s => {
+    const st = getStatus(s.dueDate);
+    return st.priority < 3 && isOccupied(s);
+  }).length;
+  if ($('totalSeatsStat')) $('totalSeatsStat').textContent = seats.length;
+  if ($('filledSeatsStat')) $('filledSeatsStat').textContent = filled;
+  if ($('emptySeatsStat')) $('emptySeatsStat').textContent = seats.length - filled;
+  if ($('feeAlertsStat')) $('feeAlertsStat').textContent = alerts;
+  if ($('alertCount')) $('alertCount').textContent = `${alerts} alert${alerts === 1 ? '' : 's'}`;
+  updateMonthlyDashboardStats();
+}
+
+function studentInitial(name) {
+  return (String(name || '').trim().charAt(0) || 'S').toUpperCase();
+}
+
+/* ---------------- SEAT RENDERING ---------------- */
+
+function renderSeats(showEmptyOnly = false, filter = currentFilter) {
+  currentFilter = filter;
+  const grid = $('seatGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  grid.classList.toggle('grid-view', showEmptyOnly);
+  grid.classList.toggle('show-all', !showEmptyOnly);
+
+  const ordered = [...seats].sort((a, b) =>
+    getStatus(a.dueDate).priority - getStatus(b.dueDate).priority || a.seatNo - b.seatNo
+  );
+
+  ordered.forEach(seat => {
+    const isEmpty = !isOccupied(seat);
+    if (filter === 'empty' && !isEmpty) return;
+    if (filter === 'filled' && isEmpty) return;
+
+    const status = getStatus(seat.dueDate);
+    const card = document.createElement('article');
+    card.className = `seat-card ${isEmpty ? 'empty' : 'occupied'} ${status.class}`;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `Seat ${seat.seatNo}${isEmpty ? ', empty' : `, ${seat.name}`}`);
+    card.addEventListener('click', () => editSeatByNo(seat.seatNo));
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        editSeatByNo(seat.seatNo);
+      }
+    });
+
+    const stateText = isEmpty ? 'Available' : status.priority === 1 ? 'Overdue' : status.priority === 2 ? 'Due soon' : 'Occupied';
+
+    if (showEmptyOnly) {
+      card.innerHTML = `<div class="seat-card-head"><span class="seat-number">${seat.seatNo}</span></div>`;
+    } else if (isEmpty) {
+      card.innerHTML = `<div class="seat-card-head"><span class="seat-number">SEAT ${seat.seatNo}</span><span class="seat-state empty">Available</span></div><div class="student-row"><div class="student-initial">＋</div><div><div class="student-name">Empty Seat</div><div class="student-mobile">Tap to add student</div></div></div><div class="seat-card-footer"><span class="remark-text">Ready for admission</span><button class="mini-edit" type="button">Add Student</button></div>`;
+      card.querySelector('button').addEventListener('click', e => {
+        e.stopPropagation();
+        editSeatByNo(seat.seatNo);
+      });
+    } else {
+      const photo = seat.photo
+        ? `<img class="student-photo" src="${escapeHTML(seat.photo)}" alt="Student photo" onerror="this.style.display='none'">`
+        : `<div class="student-initial">${escapeHTML(studentInitial(seat.name))}</div>`;
+      card.innerHTML = `
         <div class="seat-card-head"><span class="seat-number">SEAT ${seat.seatNo}</span><span class="seat-state ${status.class}">${stateText}</span></div>
-        <div class="student-row">${photo}<div><div class="student-name">${escapeHTML(seat.name)}</div><div class="student-mobile">${escapeHTML(seat.mobile||'No mobile number')}</div></div></div>
+        <div class="student-row">${photo}<div><div class="student-name">${escapeHTML(seat.name)}</div><div class="student-mobile">${escapeHTML(seat.mobile || 'No mobile number')}</div></div></div>
         <div class="student-details">
-          <div class="detail-item"><small>Admission</small><b>${escapeHTML(formatDate(seat.admissionDate)||'—')}</b></div>
-          <div class="detail-item"><small>Due date</small><b>${escapeHTML(formatDate(seat.dueDate)||'—')}</b></div>
-          <div class="detail-item"><small>Months</small><b>${escapeHTML(seat.months||'—')}</b></div>
-          <div class="detail-item"><small>Fees</small><b>₹${escapeHTML(seat.fees||'0')}</b></div>
-          <div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(seat.outstanding||'0')}</b></div>
-          <div class="detail-item"><small>Remark</small><b>${escapeHTML(seat.remark||'—')}</b></div>
+          <div class="detail-item"><small>Admission</small><b>${escapeHTML(formatDate(seat.admissionDate) || '—')}</b></div>
+          <div class="detail-item"><small>Due date</small><b>${escapeHTML(formatDate(seat.dueDate) || '—')}</b></div>
+          <div class="detail-item"><small>Months</small><b>${escapeHTML(seat.months || '—')}</b></div>
+          <div class="detail-item"><small>Fees</small><b>₹${escapeHTML(seat.fees || '0')}</b></div>
+          <div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(seat.outstanding || '0')}</b></div>
+          <div class="detail-item"><small>Remark</small><b>${escapeHTML(seat.remark || '—')}</b></div>
         </div>
-        <div class="seat-card-footer"><span class="remark-text">${status.text?escapeHTML(status.text):'Student record'}</span><button class="mini-edit" type="button">Edit</button></div>`;
-      card.querySelector('button').addEventListener('click',e=>{e.stopPropagation();editSeatByNo(seat.seatNo);});
+        <div class="seat-card-footer"><span class="remark-text">${status.text ? escapeHTML(status.text) : 'Student record'}</span><button class="mini-edit" type="button">Edit</button></div>`;
+      card.querySelector('button').addEventListener('click', e => {
+        e.stopPropagation();
+        editSeatByNo(seat.seatNo);
+      });
     }
     grid.appendChild(card);
   });
-  if(!grid.children.length)grid.innerHTML='<div class="empty-alert">No seats found in this view.</div>';
+
+  if (!grid.children.length) grid.innerHTML = '<div class="empty-alert">No seats found in this view.</div>';
   updateStats();
 }
-function editSeatByNo(seatNo){const index=seats.findIndex(s=>Number(s.seatNo)===Number(seatNo));if(index>=0)editSeat(index);}
-function editSeat(index){
-  editIndex=index;const seat=seats[index];if(!seat)return;
-  ['Name','Mobile','AdmissionDate','Months','DueDate','Fees','Outstanding','Remark'].forEach((field)=>{
-    const key=field.charAt(0).toLowerCase()+field.slice(1);
-    const el=$('edit'+field);if(el)el.value=seat[key]??'';
+
+function editSeatByNo(seatNo) {
+  const index = seats.findIndex(s => Number(s.seatNo) === Number(seatNo));
+  if (index >= 0) editSeat(index);
+}
+
+function editSeat(index) {
+  editIndex = index;
+  const seat = seats[index];
+  if (!seat) return;
+  ['Name', 'Mobile', 'AdmissionDate', 'Months', 'DueDate', 'Fees', 'Outstanding', 'Remark'].forEach(field => {
+    const key = field.charAt(0).toLowerCase() + field.slice(1);
+    const el = $('edit' + field);
+    if (el) el.value = seat[key] ?? '';
   });
-  $('photoPreview').src=seat.photo||'';$('photoPlaceholder').style.display=seat.photo?'none':'block';
-  $('editPhoto').value='';updateContactLinks();
-  $('editModal').style.display='flex';document.body.style.overflow='hidden';
-}
-function closeModal(){$('editModal').style.display='none';document.body.style.overflow='';editIndex=null;}
-function updateDueDate(){
-  const admission=$('editAdmissionDate').value;const months=parseInt($('editMonths').value,10);
-  if(!admission||!Number.isFinite(months)||months<0)return;
-  const d=dateOnly(admission);const originalDay=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const lastDay=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(originalDay,lastDay));
-  $('editDueDate').value=localDateString(d);
-  if(dayDifference($('editDueDate').value)<0)$('editRemark').value='Overdue';
-  else if(($('editRemark').value||'').toLowerCase()==='overdue')$('editRemark').value='';
-}
-function saveSeat(){
-  if(editIndex===null||!seats[editIndex])return;
-  const seat=seats[editIndex];
-  seat.name=$('editName').value.trim();seat.mobile=$('editMobile').value.trim();
-  seat.admissionDate=$('editAdmissionDate').value;seat.months=$('editMonths').value;
-  seat.dueDate=$('editDueDate').value;seat.fees=$('editFees').value;
-  seat.outstanding=$('editOutstanding').value;seat.remark=$('editRemark').value.trim();
-  seat.photo=$('photoPreview').getAttribute('src')||'';
-  saveToStorage();closeModal();renderSeats(false,currentFilter);renderAlerts();showToast('Seat details saved successfully.');
-}
-function deleteSeat(){
-  if(editIndex===null||!seats[editIndex])return;
-  if(!confirm('Are you sure you want to delete this seat’s student data?'))return;
-  const seatNo=seats[editIndex].seatNo;seats[editIndex]=emptySeat(seatNo);
-  saveToStorage();closeModal();renderSeats(false,currentFilter);renderAlerts();$('searchResult').innerHTML='';$('searchInput').value='';$('clearSearchBtn').style.display='none';showToast('Seat data deleted.');
-}
-function updateOverdueRemarks(){
-  seats.forEach(s=>{if(!s.dueDate)return;const diff=dayDifference(s.dueDate);if(diff<0){if(!s.remark||s.remark.toLowerCase()==='overdue')s.remark='Overdue';}else if((s.remark||'').toLowerCase()==='overdue')s.remark='';});
-  saveToStorage();renderSeats(false,currentFilter);renderAlerts();showToast('Overdue remarks updated.');
-}
-function renderAlerts(){
-  const list=$('alertsList');if(!list)return;list.innerHTML='';
-  const alerts=seats.filter(s=>s.name&&s.name.trim()&&getStatus(s.dueDate).priority<3).sort((a,b)=>getStatus(a.dueDate).priority-getStatus(b.dueDate).priority||a.seatNo-b.seatNo);
-  $('alertCount').textContent=`${alerts.length} alert${alerts.length===1?'':'s'}`;
-  if(!alerts.length){list.innerHTML='<div class="empty-alert">No fee alerts right now.</div>';updateStats();return;}
-  alerts.forEach(s=>{
-    const st=getStatus(s.dueDate);const row=document.createElement('div');row.className=`alert-item ${st.priority===1?'overdue-alert':'due-alert'}`;
-    const text=document.createElement('span');text.textContent=`${st.priority===1?'🚨':'⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
-    const edit=document.createElement('button');edit.type='button';edit.textContent='View';edit.addEventListener('click',()=>editSeatByNo(s.seatNo));
-    row.append(text,edit);list.appendChild(row);
-  });updateStats();
+  if ($('photoPreview')) $('photoPreview').src = seat.photo || '';
+  if ($('photoPlaceholder')) $('photoPlaceholder').style.display = seat.photo ? 'none' : 'block';
+  if ($('editPhoto')) $('editPhoto').value = '';
+  updateContactLinks();
+  $('editModal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
 }
 
-const PAGE_TITLES={
-  'page-dashboard':'Dashboard',
-  'page-seat-management':'Seat Management',
-  'page-fee-alerts':'Fee Alerts',
-  'page-reports':'Reports',
-  'page-backup-storage':'Backup & Storage'
-};
-function showPage(pageId){
-  if(!PAGE_TITLES[pageId])pageId='page-dashboard';
-  document.querySelectorAll('.app-page').forEach(p=>p.classList.toggle('active',p.id===pageId));
-  document.querySelectorAll('.nav-link[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===pageId));
-  const title=$('currentPageTitle');if(title)title.textContent=PAGE_TITLES[pageId];
-  if(pageId==='page-fee-alerts'){$('alertsCard').style.display='block';renderAlerts();}
-  $('sidebar').classList.remove('open');window.scrollTo({top:0,behavior:'smooth'});
+function closeModal() {
+  $('editModal').style.display = 'none';
+  document.body.style.overflow = '';
+  editIndex = null;
 }
 
-function showNotifications(){showPage('page-fee-alerts');$('alertsCard').style.display='block';renderAlerts();}
-function formatDate(dateStr){const d=dateOnly(dateStr);if(!d)return '';return `${String(d.getDate()).padStart(2,'0')}-${d.toLocaleString('en-IN',{month:'short'})}-${String(d.getFullYear()).slice(-2)}`;}
-function showToast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
-function updateContactLinks(){const number=($('editMobile')?.value||'').replace(/\D/g,'');$('callBtn').href=number?`tel:${number}`:'tel:';}
-function openSMS(number,name,dueDateStr){
-  if(!/Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)){alert('SMS feature is only available on mobile devices.');return;}
-  const clean=cleanPhone(number);const due=dateOnly(dueDateStr);if(!due){alert('Please enter a valid due date.');return;}
-  const days=-dayDifference(dueDateStr);const date=formatDate(dueDateStr);
-  let message;
-  if(days>11)message=`Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
-  else if(days>5)message=`Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  else message=`Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  const url=/iPhone|iPad|iPod/.test(navigator.userAgent)?`sms:${clean}&body=${encodeURIComponent(message)}`:`sms:${clean}?body=${encodeURIComponent(message)}`;window.location.href=url;
+function updateDueDate() {
+  const admission = $('editAdmissionDate').value;
+  const months = parseInt($('editMonths').value, 10);
+  if (!admission || !Number.isFinite(months) || months < 0) return;
+  const d = dateOnly(admission);
+  const originalDay = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(originalDay, lastDay));
+  $('editDueDate').value = localDateString(d);
+  if (dayDifference($('editDueDate').value) < 0) $('editRemark').value = 'Overdue';
+  else if (($('editRemark').value || '').toLowerCase() === 'overdue') $('editRemark').value = '';
 }
-function cleanPhone(number){let n=String(number||'').replace(/\D/g,'');if(n.length===10)n='91'+n;return n;}
-function openWhatsApp(number,name,dueDateStr){
-  const clean=cleanPhone(number);const due=dateOnly(dueDateStr);if(!due){alert('Invalid due date provided.');return;}
-  const days=-dayDifference(dueDateStr);const date=formatDate(dueDateStr);
-  let message;
-  if(days>11)message=`📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
-  else if(days>5)message=`📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  else message=`🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`,'_blank');
-}
-function searchSeats(){
-  const type=$('searchType').value;const raw=$('searchInput').value.trim();const result=$('searchResult');result.innerHTML='';
-  if(!raw){result.innerHTML='<div class="empty-alert">Please enter a search term.</div>';return;}
-  const found=seats.find(s=>type==='name'?(s.name||'').trim().toLowerCase()===raw.toLowerCase():Number(s.seatNo)===Number(raw));
-  if(!found){result.innerHTML='<div class="empty-alert">No matching seat found.</div>';return;}
-  const status=getStatus(found.dueDate);const box=document.createElement('div');box.className='seat-card';box.style.maxWidth='440px';
-  box.innerHTML=`<div class="seat-card-head"><span class="seat-number">SEAT ${found.seatNo}</span><span class="seat-state ${status.class}">${status.text||'Occupied'}</span></div><div class="student-row"><div class="student-initial">${escapeHTML(studentInitial(found.name))}</div><div><div class="student-name">${escapeHTML(found.name)}</div><div class="student-mobile">${escapeHTML(found.mobile)}</div></div></div><div class="student-details"><div class="detail-item"><small>Admission</small><b>${escapeHTML(formatDate(found.admissionDate))}</b></div><div class="detail-item"><small>Due date</small><b>${escapeHTML(formatDate(found.dueDate))}</b></div><div class="detail-item"><small>Fees</small><b>₹${escapeHTML(found.fees||'0')}</b></div><div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(found.outstanding||'0')}</b></div></div>`;
-  const btn=document.createElement('button');btn.className='mini-edit';btn.textContent='Edit Student';btn.style.marginTop='12px';btn.addEventListener('click',()=>editSeatByNo(found.seatNo));box.appendChild(btn);result.appendChild(box);$('clearSearchBtn').style.display='inline-flex';
-}
-async function backupData(){
-  const dataStr=JSON.stringify(seats.slice(0,DEFAULT_SEAT_COUNT));
-  if(typeof AndroidBridge!=='undefined'&&AndroidBridge.backup){AndroidBridge.backup(dataStr);return;}
-  if('showSaveFilePicker'in window){
-    try{const handle=await window.showSaveFilePicker({suggestedName:'seat-backup.json',types:[{description:'JSON Files',accept:{'application/json':['.json']}}]});const writable=await handle.createWritable();await writable.write(dataStr);await writable.close();showToast('Backup saved.');return;}catch(e){if(e.name==='AbortError')return;}
+
+/* ---------------- SAVE / DELETE STUDENT ---------------- */
+
+function saveSeat() {
+  if (editIndex === null || !seats[editIndex]) return;
+
+  const seat = seats[editIndex];
+  const previous = { ...seat };
+  const wasOccupied = isOccupied(previous);
+
+  const updated = {
+    ...seat,
+    name: $('editName').value.trim(),
+    mobile: $('editMobile').value.trim(),
+    admissionDate: $('editAdmissionDate').value,
+    months: $('editMonths').value,
+    dueDate: $('editDueDate').value,
+    fees: $('editFees').value,
+    outstanding: $('editOutstanding').value,
+    remark: $('editRemark').value.trim(),
+    photo: $('photoPreview').getAttribute('src') || ''
+  };
+
+  const nowOccupied = isOccupied(updated);
+
+  if (!wasOccupied && nowOccupied) {
+    // Empty seat -> new student: create a fresh permanent admission.
+    Object.assign(seat, updated);
+    addAdmission(seat);
+  } else if (wasOccupied && !nowOccupied) {
+    // Clearing the name is treated as the student leaving.
+    closeAdmission(previous);
+    Object.assign(seat, emptySeat(seat.seatNo));
+  } else if (wasOccupied && nowOccupied && !sameStudent(previous, updated)) {
+    // Different student takes the same seat: close old admission, create new one.
+    closeAdmission(previous);
+    Object.assign(seat, updated);
+    addAdmission(seat);
+  } else {
+    // Existing student edit / renewal: keep same studentId and original admission history.
+    updated.studentId = previous.studentId || createId('student');
+    Object.assign(seat, updated);
+    syncActiveAdmission(seat);
   }
-  const blob=new Blob([dataStr],{type:'application/json'});downloadFile(blob,'seat-backup.json');showToast('Backup download started.');
-}
-function downloadFile(blob,filename){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
-function restoreData(event){
-  const file=event.target.files?.[0];if(!file)return;
-  const reader=new FileReader();reader.onload=e=>{try{const data=JSON.parse(e.target.result);if(!Array.isArray(data))throw new Error('Invalid backup format');const imported=data.slice(0,DEFAULT_SEAT_COUNT).map((s,i)=>({...emptySeat(Number(s.seatNo)||i+1),...s,seatNo:Number(s.seatNo)||i+1}));while(imported.length<DEFAULT_SEAT_COUNT)imported.push(emptySeat(imported.length+1));seats=imported;saveToStorage();renderSeats();renderAlerts();showToast('Data restored successfully.');}catch(err){alert('Invalid backup file.');}finally{event.target.value='';}};reader.readAsText(file);
-}
-function restoreDataFromAndroid(jsonStr){try{const data=JSON.parse(jsonStr);if(!Array.isArray(data))throw new Error('Invalid backup format');seats=data.slice(0,DEFAULT_SEAT_COUNT).map((s,i)=>({...emptySeat(i+1),...s}));while(seats.length<DEFAULT_SEAT_COUNT)seats.push(emptySeat(seats.length+1));saveToStorage();renderSeats();renderAlerts();alert('Data restored successfully from Android!');}catch(e){alert('Failed to restore data: '+e.message);}}
-function getPdf(){if(!window.jspdf?.jsPDF){alert('PDF library could not load. Please check your internet connection.');return null;}return new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});}
-function exportPdf(doc,filename){if(typeof AndroidBridge!=='undefined'&&AndroidBridge.savePdfFromBase64){AndroidBridge.savePdfFromBase64(doc.output('datauristring'));}else if(typeof AndroidBridge!=='undefined'&&AndroidBridge.saveBase64File){const reader=new FileReader();reader.onload=()=>AndroidBridge.saveBase64File(reader.result,filename);reader.readAsDataURL(doc.output('blob'));}else downloadFile(doc.output('blob'),filename);}
-function pdfFooter(doc,data){const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();doc.setFontSize(9);doc.setTextColor(100);doc.text(`Wisdom Library  •  Page ${data.pageNumber}`,w/2,h-5,{align:'center'});}
-function downloadPDF(){
-  const doc=getPdf();if(!doc)return;const sorted=[...seats].sort((a,b)=>a.seatNo-b.seatNo);
-  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(25,48,85);doc.text('Wisdom Library - Seat Report',doc.internal.pageSize.getWidth()/2,15,{align:'center'});
-  const rows=sorted.map(s=>[s.seatNo,s.name||'',s.mobile||'',formatDate(s.admissionDate),s.months||'',formatDate(s.dueDate),s.fees||'',s.outstanding||'',s.remark||'']);
-  doc.autoTable({startY:23,head:[['Seat','Name','Mobile','Admission','Months','Due Date','Fees','Outstanding','Remark']],body:rows,theme:'grid',styles:{fontSize:8,halign:'center'},headStyles:{fillColor:[24,92,160],textColor:255},alternateRowStyles:{fillColor:[242,246,252]},columnStyles:{1:{halign:'left'}},didParseCell:d=>{if(d.section==='body'&&(d.column.index===7||d.column.index===8))d.cell.styles.textColor=[210,45,65];},didDrawPage:d=>pdfFooter(doc,d)});
-  const filled=seats.filter(s=>s.name&&s.name.trim());const fees=filled.reduce((a,s)=>a+(Number(s.fees)||0),0);const outstanding=filled.reduce((a,s)=>a+(Number(s.outstanding)||0),0);
-  doc.autoTable({startY:doc.lastAutoTable.finalY+8,body:[['Filled Seats',filled.length,'Total Fees',`Rs. ${fees}`,'Outstanding',`Rs. ${outstanding}`]],theme:'plain',styles:{fontSize:10,fontStyle:'bold',halign:'center'},});
-  exportPdf(doc,'wisdom-library-seat-report.pdf');
-}
-function downloadOverduePDF(){
-  const doc=getPdf();if(!doc)return;const overdue=seats.filter(s=>s.name&&s.name.trim()&&s.dueDate&&dayDifference(s.dueDate)<0).sort((a,b)=>dayDifference(a.dueDate)-dayDifference(b.dueDate));
-  if(!overdue.length){alert('No overdue students found!');return;}
-  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(180,35,55);doc.text('Wisdom Library - Overdue Students Report',doc.internal.pageSize.getWidth()/2,15,{align:'center'});
-  const rows=overdue.map(s=>[s.seatNo,s.name,s.mobile||'',formatDate(s.dueDate),`${Math.abs(dayDifference(s.dueDate))} days`]);
-  doc.autoTable({startY:24,head:[['Seat','Name','Mobile','Due Date','Overdue Days']],body:rows,theme:'grid',styles:{fontSize:9,halign:'center'},headStyles:{fillColor:[190,35,55],textColor:255},didParseCell:d=>{if(d.section==='body'&&d.column.index===4)d.cell.styles.textColor=[210,25,45];},didDrawPage:d=>pdfFooter(doc,d)});
-  doc.autoTable({startY:doc.lastAutoTable.finalY+8,body:[['Total Overdue Students',overdue.length]],theme:'plain',styles:{fontSize:11,fontStyle:'bold',halign:'right'}});exportPdf(doc,'wisdom-library-overdue-report.pdf');
-}
-function photoToJpeg(dataUrl){
-  return new Promise(resolve=>{
-    if(!dataUrl){resolve('');return;}
-    const img=new Image();
-    img.onload=()=>{try{const canvas=document.createElement('canvas');const max=700;const scale=Math.min(1,max/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',0.82));}catch(e){resolve('');}};
-    img.onerror=()=>resolve('');img.src=dataUrl;
-  });
-}
-async function downloadStudentPhotoListPDF(){
-  const students=seats.filter(s=>s.name&&s.name.trim()).sort((a,b)=>a.seatNo-b.seatNo);
-  if(!students.length){alert('No student records found.');return;}
-  const doc=getPdf();if(!doc)return;
-  const photos=await Promise.all(students.map(s=>photoToJpeg(s.photo)));
-  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(25,48,85);doc.text('Wisdom Library - Student Photo List',doc.internal.pageSize.getWidth()/2,14,{align:'center'});
-  const body=students.map(s=>['',s.seatNo,s.name,s.mobile||'',formatDate(s.admissionDate),formatDate(s.dueDate)]);
-  doc.autoTable({startY:21,head:[['Photo','Seat','Student Name','Mobile','Admission Date','Due Date']],body,theme:'grid',styles:{fontSize:8,minCellHeight:22,cellPadding:2,halign:'center',valign:'middle'},headStyles:{fillColor:[24,92,160],textColor:255},columnStyles:{0:{cellWidth:22},2:{halign:'left'}},didDrawCell:data=>{if(data.section==='body'&&data.column.index===0){const photo=photos[data.row.index];if(photo){try{doc.addImage(photo,'JPEG',data.cell.x+2,data.cell.y+2,18,18);}catch(e){}}}},didDrawPage:d=>pdfFooter(doc,d)});
-  exportPdf(doc,'wisdom-library-student-photo-list.pdf');
-}
-async function downloadStudentPhotosPDF(){
-  const students=seats.filter(s=>s.name&&s.name.trim()&&s.photo).sort((a,b)=>a.seatNo-b.seatNo);
-  if(!students.length){alert('No student photos found. Please add student photos first.');return;}
-  const doc=getPdf();if(!doc)return;
-  const photos=await Promise.all(students.map(s=>photoToJpeg(s.photo)));
-  const usable=students.map((s,i)=>({student:s,photo:photos[i]})).filter(x=>x.photo);
-  if(!usable.length){alert('Student photos could not be read. Please check the saved photos.');return;}
-  const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight();
-  usable.forEach((item,i)=>{
-    if(i)doc.addPage();const s=item.student;
-    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(25,48,85);doc.text('Wisdom Library - Student Photo',pageW/2,20,{align:'center'});
-    doc.addImage(item.photo,'JPEG',(pageW-90)/2,35,90,90,'','FAST');
-    doc.setFontSize(13);doc.setTextColor(30,40,60);doc.text(`Name: ${s.name}`,pageW/2,140,{align:'center',maxWidth:pageW-30});
-    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(`Seat No: ${s.seatNo}`,pageW/2,150,{align:'center'});
-    if(s.mobile)doc.text(`Mobile: ${s.mobile}`,pageW/2,159,{align:'center'});
-    doc.setFontSize(9);doc.setTextColor(110);doc.text(`Wisdom Library  •  Page ${i+1} of ${usable.length}`,pageW/2,pageH-8,{align:'center'});
-  });
-  exportPdf(doc,'wisdom-library-student-photos.pdf');
+
+  saveToStorage();
+  closeModal();
+  renderSeats(false, currentFilter);
+  renderAlerts();
+  updateMonthlyDashboardStats();
+  showToast('Seat details saved successfully.');
 }
 
-function setFilter(filter){
-  currentFilter=filter;document.querySelectorAll('.view-btn').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
-  renderSeats(filter!=='all',filter);
+function deleteSeat() {
+  if (editIndex === null || !seats[editIndex]) return;
+  if (!confirm('Are you sure you want to delete this seat’s student data?')) return;
+
+  const seatNo = seats[editIndex].seatNo;
+  const previous = { ...seats[editIndex] };
+  if (isOccupied(previous)) closeAdmission(previous);
+  seats[editIndex] = emptySeat(seatNo);
+
+  saveToStorage();
+  saveAdmissionHistory();
+  closeModal();
+  renderSeats(false, currentFilter);
+  renderAlerts();
+  updateMonthlyDashboardStats();
+  $('searchResult').innerHTML = '';
+  $('searchInput').value = '';
+  $('clearSearchBtn').style.display = 'none';
+  showToast('Seat data deleted. Admission history preserved.');
 }
-function init(){
-  $('todayLabel').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
-  $('yearLabel').textContent=new Date().getFullYear();
-  $('feeAlertsBtn').addEventListener('click',showNotifications);
-  $('showFilledQuickBtn').addEventListener('click',()=>{showPage('page-seat-management');setFilter('filled');});
-  $('showEmptyQuickBtn').addEventListener('click',()=>{showPage('page-seat-management');setFilter('empty');});
-  $('markOverduesBtn').addEventListener('click',updateOverdueRemarks);
-  $('backupBtn').addEventListener('click',backupData);
-  $('restoreBtn').addEventListener('click',()=>{if(typeof AndroidBridge!=='undefined'&&AndroidBridge.requestRestore)AndroidBridge.requestRestore();else $('restoreFileInput').click();});
-  $('downloadPdfBtn').addEventListener('click',downloadPDF);$('overduePdfBtn').addEventListener('click',downloadOverduePDF);$('studentPhotoListPdfBtn').addEventListener('click',downloadStudentPhotoListPDF);$('downloadPhotoPdfBtn').addEventListener('click',downloadStudentPhotosPDF);
-  $('searchBtn').addEventListener('click',searchSeats);$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')searchSeats();});
-  $('searchType').addEventListener('change',()=>{$('searchInput').placeholder=$('searchType').value==='seatNo'?'Enter seat number':'Enter student name';$('searchInput').value='';});
-  $('clearSearchBtn').addEventListener('click',()=>{$('searchResult').innerHTML='';$('searchInput').value='';$('clearSearchBtn').style.display='none';});
-  $('showAllBtn').dataset.filter='all';$('showFilledBtn').dataset.filter='filled';$('showEmptyBtn').dataset.filter='empty';
-  document.querySelectorAll('.view-btn').forEach(b=>b.addEventListener('click',()=>setFilter(b.dataset.filter)));
-  $('closeBoxBtn').addEventListener('click',()=>$('alertsCard').style.display='none');
-  $('closeAllBtn').addEventListener('click',()=>{ $('alertsList').innerHTML='<div class="empty-alert">Alerts cleared from this view.</div>';});
-  $('scrollBtn').addEventListener('click',()=>$('alertsList').scrollTo({top:$('alertsList').scrollHeight,behavior:'smooth'}));
-  $('editMonths').addEventListener('change',updateDueDate);$('editAdmissionDate').addEventListener('change',updateDueDate);
-  $('editMobile').addEventListener('input',updateContactLinks);
-  $('editPhoto').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=ev=>{$('photoPreview').src=ev.target.result;$('photoPlaceholder').style.display='none';};reader.readAsDataURL(file);});
-  $('removePhotoBtn').addEventListener('click',()=>{$('photoPreview').src='';$('photoPlaceholder').style.display='block';$('editPhoto').value='';});
-  $('editDueDate').addEventListener('change',()=>{const diff=dayDifference($('editDueDate').value);if(diff!==null&&diff<0)$('editRemark').value='Overdue';else if(($('editRemark').value||'').toLowerCase()==='overdue')$('editRemark').value='';});
-  $('menuToggle').addEventListener('click',()=>$('sidebar').classList.toggle('open'));
-  document.querySelectorAll('.nav-link[data-page]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page);}));
-  const restoreInput=document.createElement('input');restoreInput.type='file';restoreInput.accept='application/json,.json';restoreInput.id='restoreFileInput';restoreInput.hidden=true;restoreInput.addEventListener('change',restoreData);document.body.appendChild(restoreInput);
-  renderSeats();renderAlerts();showPage('page-dashboard');
+
+function updateOverdueRemarks() {
+  seats.forEach(s => {
+    if (!s.dueDate) return;
+    const diff = dayDifference(s.dueDate);
+    if (diff < 0) {
+      if (!s.remark || s.remark.toLowerCase() === 'overdue') s.remark = 'Overdue';
+    } else if ((s.remark || '').toLowerCase() === 'overdue') {
+      s.remark = '';
+    }
+  });
+  saveToStorage();
+  renderSeats(false, currentFilter);
+  renderAlerts();
+  showToast('Overdue remarks updated.');
 }
+
+/* ---------------- FEE ALERTS ---------------- */
+
+function renderAlerts() {
+  const list = $('alertsList');
+  if (!list) return;
+  list.innerHTML = '';
+  const alerts = seats.filter(s => isOccupied(s) && getStatus(s.dueDate).priority < 3)
+    .sort((a, b) => getStatus(a.dueDate).priority - getStatus(b.dueDate).priority || a.seatNo - b.seatNo);
+
+  $('alertCount').textContent = `${alerts.length} alert${alerts.length === 1 ? '' : 's'}`;
+  if (!alerts.length) {
+    list.innerHTML = '<div class="empty-alert">No fee alerts right now.</div>';
+    updateStats();
+    return;
+  }
+
+  alerts.forEach(s => {
+    const st = getStatus(s.dueDate);
+    const row = document.createElement('div');
+    row.className = `alert-item ${st.priority === 1 ? 'overdue-alert' : 'due-alert'}`;
+    const text = document.createElement('span');
+    text.textContent = `${st.priority === 1 ? '🚨' : '⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'View';
+    edit.addEventListener('click', () => editSeatByNo(s.seatNo));
+    row.append(text, edit);
+    list.appendChild(row);
+  });
+  updateStats();
+}
+
+/* ---------------- PAGE NAVIGATION ---------------- */
+
+const PAGE_TITLES = {
+  'page-dashboard': 'Dashboard',
+  'page-seat-management': 'Seat Management',
+  'page-fee-alerts': 'Fee Alerts',
+  'page-reports': 'Reports',
+  'page-backup-storage': 'Backup & Storage'
+};
+
+function showPage(pageId) {
+  if (!PAGE_TITLES[pageId]) pageId = 'page-dashboard';
+  document.querySelectorAll('.app-page').forEach(p => p.classList.toggle('active', p.id === pageId));
+  document.querySelectorAll('.nav-link[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page === pageId));
+  const title = $('currentPageTitle');
+  if (title) title.textContent = PAGE_TITLES[pageId];
+  if (pageId === 'page-fee-alerts') {
+    $('alertsCard').style.display = 'block';
+    renderAlerts();
+  }
+  $('sidebar').classList.remove('open');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showNotifications() {
+  showPage('page-fee-alerts');
+  $('alertsCard').style.display = 'block';
+  renderAlerts();
+}
+
+function formatDate(dateStr) {
+  const d = dateOnly(dateStr);
+  if (!d) return '';
+  return `${String(d.getDate()).padStart(2, '0')}-${d.toLocaleString('en-IN', { month: 'short' })}-${String(d.getFullYear()).slice(-2)}`;
+}
+
+function showToast(message) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function updateContactLinks() {
+  const number = ($('editMobile')?.value || '').replace(/\D/g, '');
+  if ($('callBtn')) $('callBtn').href = number ? `tel:${number}` : 'tel:';
+}
+
+/* ---------------- SMS / WHATSAPP ---------------- */
+
+function openSMS(number, name, dueDateStr) {
+  if (!/Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)) {
+    alert('SMS feature is only available on mobile devices.');
+    return;
+  }
+  const clean = cleanPhone(number);
+  const due = dateOnly(dueDateStr);
+  if (!due) {
+    alert('Please enter a valid due date.');
+    return;
+  }
+  const days = -dayDifference(dueDateStr);
+  const date = formatDate(dueDateStr);
+  let message;
+  if (days > 11) {
+    message = `Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
+  } else if (days > 5) {
+    message = `Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+  } else {
+    message = `Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+  }
+  const url = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    ? `sms:${clean}&body=${encodeURIComponent(message)}`
+    : `sms:${clean}?body=${encodeURIComponent(message)}`;
+  window.location.href = url;
+}
+
+function cleanPhone(number) {
+  let n = String(number || '').replace(/\D/g, '');
+  if (n.length === 10) n = '91' + n;
+  return n;
+}
+
+function openWhatsApp(number, name, dueDateStr) {
+  const clean = cleanPhone(number);
+  const due = dateOnly(dueDateStr);
+  if (!due) {
+    alert('Invalid due date provided.');
+    return;
+  }
+  const days = -dayDifference(dueDateStr);
+  const date = formatDate(dueDateStr);
+  let message;
+  if (days > 11) {
+    message = `📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
+  } else if (days > 5) {
+    message = `📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+  } else {
+    message = `🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+  }
+  window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
+}
+
+/* ---------------- SEARCH ---------------- */
+
+function searchSeats() {
+  const type = $('searchType').value;
+  const raw = $('searchInput').value.trim();
+  const result = $('searchResult');
+  result.innerHTML = '';
+  if (!raw) {
+    result.innerHTML = '<div class="empty-alert">Please enter a search term.</div>';
+    return;
+  }
+  const found = seats.find(s => type === 'name'
+    ? (s.name || '').trim().toLowerCase() === raw.toLowerCase()
+    : Number(s.seatNo) === Number(raw));
+
+  if (!found) {
+    result.innerHTML = '<div class="empty-alert">No matching seat found.</div>';
+    return;
+  }
+
+  const status = getStatus(found.dueDate);
+  const box = document.createElement('div');
+  box.className = 'seat-card';
+  box.style.maxWidth = '440px';
+  box.innerHTML = `<div class="seat-card-head"><span class="seat-number">SEAT ${found.seatNo}</span><span class="seat-state ${status.class}">${status.text || 'Occupied'}</span></div><div class="student-row"><div class="student-initial">${escapeHTML(studentInitial(found.name))}</div><div><div class="student-name">${escapeHTML(found.name)}</div><div class="student-mobile">${escapeHTML(found.mobile)}</div></div></div><div class="student-details"><div class="detail-item"><small>Admission</small><b>${escapeHTML(formatDate(found.admissionDate))}</b></div><div class="detail-item"><small>Due date</small><b>${escapeHTML(formatDate(found.dueDate))}</b></div><div class="detail-item"><small>Fees</small><b>₹${escapeHTML(found.fees || '0')}</b></div><div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(found.outstanding || '0')}</b></div></div>`;
+  const btn = document.createElement('button');
+  btn.className = 'mini-edit';
+  btn.textContent = 'Edit Student';
+  btn.style.marginTop = '12px';
+  btn.addEventListener('click', () => editSeatByNo(found.seatNo));
+  box.appendChild(btn);
+  result.appendChild(box);
+  $('clearSearchBtn').style.display = 'inline-flex';
+}
+
+/* ---------------- BACKUP / RESTORE ---------------- */
+
+function makeBackupData() {
+  return {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    seats: seats.slice(0, DEFAULT_SEAT_COUNT),
+    admissionHistory: admissionHistory
+  };
+}
+
+async function backupData() {
+  const dataStr = JSON.stringify(makeBackupData(), null, 2);
+  if (typeof AndroidBridge !== 'undefined' && AndroidBridge.backup) {
+    AndroidBridge.backup(dataStr);
+    return;
+  }
+  if ('showSaveFilePicker' in window) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: 'wisdom-library-backup.json',
+        types: [{ description: 'JSON Files', accept: { 'application/json': ['.json'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(dataStr);
+      await writable.close();
+      showToast('Backup saved with admission history.');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  downloadFile(blob, 'wisdom-library-backup.json');
+  showToast('Backup download started.');
+}
+
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function normalizeImportedSeats(data) {
+  const source = Array.isArray(data) ? data : data.seats;
+  if (!Array.isArray(source)) throw new Error('Invalid backup format');
+  const imported = source.slice(0, DEFAULT_SEAT_COUNT).map(normalizeSeat);
+  while (imported.length < DEFAULT_SEAT_COUNT) imported.push(emptySeat(imported.length + 1));
+  return imported;
+}
+
+function restoreBackupObject(data) {
+  const importedSeats = normalizeImportedSeats(data);
+
+  if (!Array.isArray(data)) {
+    if (Array.isArray(data.admissionHistory)) {
+      admissionHistory = data.admissionHistory.map(r => ({
+        ...r,
+        id: r.id || createId('adm'),
+        studentId: r.studentId || r.id || createId('student'),
+        status: r.status || 'active'
+      }));
+    }
+  }
+
+  seats = importedSeats;
+
+  // Legacy array backups did not include history. Keep existing history and
+  // create missing active records for imported students without erasing old records.
+  seats.forEach(seat => {
+    if (!isOccupied(seat)) return;
+    let record = seat.studentId
+      ? findActiveAdmission(seat.studentId)
+      : admissionHistory.find(r => r.status === 'active' && r.seatNo === seat.seatNo &&
+          sameStudent({ name: r.name, mobile: r.mobile }, seat));
+    if (record) {
+      seat.studentId = record.studentId;
+    } else {
+      seat.studentId = seat.studentId || createId('student');
+      admissionHistory.push(makeAdmissionRecord(seat, true));
+    }
+  });
+
+  saveToStorage();
+  saveAdmissionHistory();
+}
+
+function restoreData(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      restoreBackupObject(data);
+      renderSeats();
+      renderAlerts();
+      updateMonthlyDashboardStats();
+      showToast('Data and admission history restored successfully.');
+    } catch (err) {
+      console.error(err);
+      alert('Invalid backup file.');
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function restoreDataFromAndroid(jsonStr) {
+  try {
+    const data = JSON.parse(jsonStr);
+    restoreBackupObject(data);
+    renderSeats();
+    renderAlerts();
+    updateMonthlyDashboardStats();
+    alert('Data restored successfully from Android!');
+  } catch (e) {
+    alert('Failed to restore data: ' + e.message);
+  }
+}
+
+/* ---------------- PDF REPORTS ---------------- */
+
+function getPdf() {
+  if (!window.jspdf?.jsPDF) {
+    alert('PDF library could not load. Please check your internet connection.');
+    return null;
+  }
+  return new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+}
+
+function exportPdf(doc, filename) {
+  if (typeof AndroidBridge !== 'undefined' && AndroidBridge.savePdfFromBase64) {
+    AndroidBridge.savePdfFromBase64(doc.output('datauristring'));
+  } else if (typeof AndroidBridge !== 'undefined' && AndroidBridge.saveBase64File) {
+    const reader = new FileReader();
+    reader.onload = () => AndroidBridge.saveBase64File(reader.result, filename);
+    reader.readAsDataURL(doc.output('blob'));
+  } else {
+    downloadFile(doc.output('blob'), filename);
+  }
+}
+
+function pdfFooter(doc, data) {
+  const w = doc.internal.pageSize.getWidth();
+  const h = doc.internal.pageSize.getHeight();
+  doc.setFontSize(9);
+  doc.setTextColor(100);
+  doc.text(`Wisdom Library  •  Page ${data.pageNumber}`, w / 2, h - 5, { align: 'center' });
+}
+
+function downloadPDF() {
+  const doc = getPdf();
+  if (!doc) return;
+  const sorted = [...seats].sort((a, b) => a.seatNo - b.seatNo);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(25, 48, 85);
+  doc.text('Wisdom Library - Seat Report', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
+  doc.autoTable({
+    startY: 23,
+    head: [['Seat', 'Name', 'Mobile', 'Admission', 'Months', 'Due Date', 'Fees', 'Outstanding', 'Remark']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 8, halign: 'center' },
+    headStyles: { fillColor: [24, 92, 160], textColor: 255 },
+    alternateRowStyles: { fillColor: [242, 246, 252] },
+    columnStyles: { 1: { halign: 'left' } },
+    didParseCell: d => {
+      if (d.section === 'body' && (d.column.index === 7 || d.column.index === 8)) d.cell.styles.textColor = [210, 45, 65];
+    },
+    didDrawPage: d => pdfFooter(doc, d)
+  });
+  const filled = seats.filter(isOccupied);
+  const fees = filled.reduce((a, s) => a + (Number(s.fees) || 0), 0);
+  const outstanding = filled.reduce((a, s) => a + (Number(s.outstanding) || 0), 0);
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 8,
+    body: [['Filled Seats', filled.length, 'Total Fees', `Rs. ${fees}`, 'Outstanding', `Rs. ${outstanding}`]],
+    theme: 'plain',
+    styles: { fontSize: 10, fontStyle: 'bold', halign: 'center' }
+  });
+  exportPdf(doc, 'wisdom-library-seat-report.pdf');
+}
+
+function downloadOverduePDF() {
+  const doc = getPdf();
+  if (!doc) return;
+  const overdue = seats.filter(s => isOccupied(s) && s.dueDate && dayDifference(s.dueDate) < 0)
+    .sort((a, b) => dayDifference(a.dueDate) - dayDifference(b.dueDate));
+  if (!overdue.length) {
+    alert('No overdue students found!');
+    return;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(180, 35, 55);
+  doc.text('Wisdom Library - Overdue Students Report', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  const rows = overdue.map(s => [s.seatNo, s.name, s.mobile || '', formatDate(s.dueDate), `${Math.abs(dayDifference(s.dueDate))} days`]);
+  doc.autoTable({
+    startY: 24,
+    head: [['Seat', 'Name', 'Mobile', 'Due Date', 'Overdue Days']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 9, halign: 'center' },
+    headStyles: { fillColor: [190, 35, 55], textColor: 255 },
+    didParseCell: d => {
+      if (d.section === 'body' && d.column.index === 4) d.cell.styles.textColor = [210, 25, 45];
+    },
+    didDrawPage: d => pdfFooter(doc, d)
+  });
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 8,
+    body: [['Total Overdue Students', overdue.length]],
+    theme: 'plain',
+    styles: { fontSize: 11, fontStyle: 'bold', halign: 'right' }
+  });
+  exportPdf(doc, 'wisdom-library-overdue-report.pdf');
+}
+
+function photoToJpeg(dataUrl) {
+  return new Promise(resolve => {
+    if (!dataUrl) {
+      resolve('');
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const max = 700;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      } catch (e) {
+        resolve('');
+      }
+    };
+    img.onerror = () => resolve('');
+    img.src = dataUrl;
+  });
+}
+
+async function downloadStudentPhotoListPDF() {
+  const students = seats.filter(isOccupied).sort((a, b) => a.seatNo - b.seatNo);
+  if (!students.length) {
+    alert('No student records found.');
+    return;
+  }
+  const doc = getPdf();
+  if (!doc) return;
+  const photos = await Promise.all(students.map(s => photoToJpeg(s.photo)));
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.setTextColor(25, 48, 85);
+  doc.text('Wisdom Library - Student Photo List', doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
+  const body = students.map(s => ['', s.seatNo, s.name, s.mobile || '', formatDate(s.admissionDate), formatDate(s.dueDate)]);
+  doc.autoTable({
+    startY: 21,
+    head: [['Photo', 'Seat', 'Student Name', 'Mobile', 'Admission Date', 'Due Date']],
+    body,
+    theme: 'grid',
+    styles: { fontSize: 8, minCellHeight: 22, cellPadding: 2, halign: 'center', valign: 'middle' },
+    headStyles: { fillColor: [24, 92, 160], textColor: 255 },
+    columnStyles: { 0: { cellWidth: 22 }, 2: { halign: 'left' } },
+    didDrawCell: data => {
+      if (data.section === 'body' && data.column.index === 0) {
+        const photo = photos[data.row.index];
+        if (photo) {
+          try { doc.addImage(photo, 'JPEG', data.cell.x + 2, data.cell.y + 2, 18, 18); } catch (e) {}
+        }
+      }
+    },
+    didDrawPage: d => pdfFooter(doc, d)
+  });
+  exportPdf(doc, 'wisdom-library-student-photo-list.pdf');
+}
+
+async function downloadStudentPhotosPDF() {
+  const students = seats.filter(s => isOccupied(s) && s.photo).sort((a, b) => a.seatNo - b.seatNo);
+  if (!students.length) {
+    alert('No student photos found. Please add student photos first.');
+    return;
+  }
+  const doc = getPdf();
+  if (!doc) return;
+  const photos = await Promise.all(students.map(s => photoToJpeg(s.photo)));
+  const usable = students.map((s, i) => ({ student: s, photo: photos[i] })).filter(x => x.photo);
+  if (!usable.length) {
+    alert('Student photos could not be read. Please check the saved photos.');
+    return;
+  }
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  usable.forEach((item, i) => {
+    if (i) doc.addPage();
+    const s = item.student;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(25, 48, 85);
+    doc.text('Wisdom Library - Student Photo', pageW / 2, 20, { align: 'center' });
+    doc.addImage(item.photo, 'JPEG', (pageW - 90) / 2, 35, 90, 90, '', 'FAST');
+    doc.setFontSize(13);
+    doc.setTextColor(30, 40, 60);
+    doc.text(`Name: ${s.name}`, pageW / 2, 140, { align: 'center', maxWidth: pageW - 30 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.text(`Seat No: ${s.seatNo}`, pageW / 2, 150, { align: 'center' });
+    if (s.mobile) doc.text(`Mobile: ${s.mobile}`, pageW / 2, 159, { align: 'center' });
+    doc.setFontSize(9);
+    doc.setTextColor(110);
+    doc.text(`Wisdom Library  •  Page ${i + 1} of ${usable.length}`, pageW / 2, pageH - 8, { align: 'center' });
+  });
+  exportPdf(doc, 'wisdom-library-student-photos.pdf');
+}
+
+/* ---------------- FILTERS & INIT ---------------- */
+
+function setFilter(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === filter));
+  renderSeats(filter !== 'all', filter);
+}
+
+function init() {
+  $('todayLabel').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  $('yearLabel').textContent = new Date().getFullYear();
+
+  $('feeAlertsBtn').addEventListener('click', showNotifications);
+  $('showFilledQuickBtn').addEventListener('click', () => { showPage('page-seat-management'); setFilter('filled'); });
+  $('showEmptyQuickBtn').addEventListener('click', () => { showPage('page-seat-management'); setFilter('empty'); });
+  $('markOverduesBtn').addEventListener('click', updateOverdueRemarks);
+  $('backupBtn').addEventListener('click', backupData);
+  $('restoreBtn').addEventListener('click', () => {
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge.requestRestore) AndroidBridge.requestRestore();
+    else $('restoreFileInput').click();
+  });
+
+  $('downloadPdfBtn').addEventListener('click', downloadPDF);
+  $('overduePdfBtn').addEventListener('click', downloadOverduePDF);
+  $('studentPhotoListPdfBtn').addEventListener('click', downloadStudentPhotoListPDF);
+  $('downloadPhotoPdfBtn').addEventListener('click', downloadStudentPhotosPDF);
+
+  $('searchBtn').addEventListener('click', searchSeats);
+  $('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') searchSeats(); });
+  $('searchType').addEventListener('change', () => {
+    $('searchInput').placeholder = $('searchType').value === 'seatNo' ? 'Enter seat number' : 'Enter student name';
+    $('searchInput').value = '';
+  });
+  $('clearSearchBtn').addEventListener('click', () => {
+    $('searchResult').innerHTML = '';
+    $('searchInput').value = '';
+    $('clearSearchBtn').style.display = 'none';
+  });
+
+  $('showAllBtn').dataset.filter = 'all';
+  $('showFilledBtn').dataset.filter = 'filled';
+  $('showEmptyBtn').dataset.filter = 'empty';
+  document.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter)));
+
+  $('closeBoxBtn').addEventListener('click', () => $('alertsCard').style.display = 'none');
+  $('closeAllBtn').addEventListener('click', () => { $('alertsList').innerHTML = '<div class="empty-alert">Alerts cleared from this view.</div>'; });
+  $('scrollBtn').addEventListener('click', () => $('alertsList').scrollTo({ top: $('alertsList').scrollHeight, behavior: 'smooth' }));
+
+  $('editMonths').addEventListener('change', updateDueDate);
+  $('editAdmissionDate').addEventListener('change', updateDueDate);
+  $('editMobile').addEventListener('input', updateContactLinks);
+  $('editPhoto').addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      $('photoPreview').src = ev.target.result;
+      $('photoPlaceholder').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+  $('removePhotoBtn').addEventListener('click', () => {
+    $('photoPreview').src = '';
+    $('photoPlaceholder').style.display = 'block';
+    $('editPhoto').value = '';
+  });
+  $('editDueDate').addEventListener('change', () => {
+    const diff = dayDifference($('editDueDate').value);
+    if (diff !== null && diff < 0) $('editRemark').value = 'Overdue';
+    else if (($('editRemark').value || '').toLowerCase() === 'overdue') $('editRemark').value = '';
+  });
+
+  $('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+  document.querySelectorAll('.nav-link[data-page]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    showPage(a.dataset.page);
+  }));
+
+  const restoreInput = document.createElement('input');
+  restoreInput.type = 'file';
+  restoreInput.accept = 'application/json,.json';
+  restoreInput.id = 'restoreFileInput';
+  restoreInput.hidden = true;
+  restoreInput.addEventListener('change', restoreData);
+  document.body.appendChild(restoreInput);
+
+  renderSeats();
+  renderAlerts();
+  updateMonthlyDashboardStats();
+  showPage('page-dashboard');
+}
+
+/* ---------------- SPLASH + LICENSE STARTUP ---------------- */
+
 let wisdomSplashStarted = false;
 let wisdomSplashFinished = false;
 let wisdomAppInitialized = false;
@@ -305,14 +1066,11 @@ function startApp() {
   const app = $('mainApp');
   const gate = $('licenseGate');
 
-  // पहले Splash Screen दिखाएँ
   if (!wisdomSplashStarted) {
     wisdomSplashStarted = true;
-
     if (splash) splash.style.display = 'flex';
 
     const sound = $('splashSound');
-
     if (sound) {
       sound.volume = 0.25;
       const play = sound.play();
@@ -322,12 +1080,10 @@ function startApp() {
     setTimeout(() => {
       if (splash) {
         splash.classList.add('hide');
-
         setTimeout(() => {
           splash.style.display = 'none';
           wisdomSplashFinished = true;
           window.wisdomSplashFinished = true;
-
           startApp();
         }, 650);
       } else {
@@ -336,23 +1092,18 @@ function startApp() {
         startApp();
       }
     }, 2200);
-
     return;
   }
 
-  // Splash पूरा होने तक आगे न बढ़ें
   if (!wisdomSplashFinished) return;
 
-  // License नहीं है तो Login Screen दिखाएँ
   if (window.WisdomLicense && !window.WisdomLicense.authorized) {
     if (app) app.style.display = 'none';
     if (gate) gate.style.display = 'flex';
     return;
   }
 
-  // License सही है तो Dashboard खोलें
   if (gate) gate.style.display = 'none';
-
   if (app) app.style.display = 'block';
 
   if (!wisdomAppInitialized) {
@@ -364,106 +1115,66 @@ function startApp() {
 window.startWisdomApp = startApp;
 
 document.addEventListener('DOMContentLoaded', startApp);
-window.editSeat=editSeat;window.closeModal=closeModal;window.saveSeat=saveSeat;window.deleteSeat=deleteSeat;window.openSMS=openSMS;window.openWhatsApp=openWhatsApp;window.restoreDataFromAndroid=restoreDataFromAndroid;window.downloadPDF=downloadPDF;window.downloadOverduePDF=downloadOverduePDF;window.downloadStudentPhotoListPDF=downloadStudentPhotoListPDF;window.downloadStudentPhotosPDF=downloadStudentPhotosPDF;window.showNotifications=showNotifications;window.updateOverdueRemarks=updateOverdueRemarks;
 
-window.showPage=showPage;
+/* ---------------- GLOBAL FUNCTIONS USED BY HTML / ANDROID ---------------- */
 
-/* =========================================
-   WISDOM LIBRARY - MONTHLY DASHBOARD STATS
-   New Admission + Monthly Revenue
-========================================= */
+window.editSeat = editSeat;
+window.closeModal = closeModal;
+window.saveSeat = saveSeat;
+window.deleteSeat = deleteSeat;
+window.openSMS = openSMS;
+window.openWhatsApp = openWhatsApp;
+window.restoreDataFromAndroid = restoreDataFromAndroid;
+window.downloadPDF = downloadPDF;
+window.downloadOverduePDF = downloadOverduePDF;
+window.downloadStudentPhotoListPDF = downloadStudentPhotoListPDF;
+window.downloadStudentPhotosPDF = downloadStudentPhotosPDF;
+window.showNotifications = showNotifications;
+window.updateOverdueRemarks = updateOverdueRemarks;
+window.showPage = showPage;
+
+/* ---------------- MONTHLY DASHBOARD STATS ---------------- */
 
 function updateMonthlyDashboardStats() {
   const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  const currentMonth =
-    now.getFullYear() + "-" +
-    String(now.getMonth() + 1).padStart(2, "0");
-
-  // 1. NEW ADMISSIONS
-  // Count only occupied seats having admission date
-  // in the current month.
-
-  let newAdmissions = 0;
-
-  try {
-    newAdmissions = seats.filter(seat => {
-      return (
-        seat &&
-        typeof seat.name === "string" &&
-        seat.name.trim() !== "" &&
-        typeof seat.admissionDate === "string" &&
-        seat.admissionDate.substring(0, 7) === currentMonth
-      );
-    }).length;
-
-  } catch (error) {
-    console.error("Admission calculation error:", error);
-  }
-
-  // 2. MONTHLY REVENUE
+  // Count ALL admissions made this month, including students who have since left.
+  const newAdmissions = admissionHistory.filter(record =>
+    record &&
+    typeof record.admissionDate === 'string' &&
+    record.admissionDate.substring(0, 7) === currentMonth
+  ).length;
 
   let monthlyRevenue = 0;
-
   try {
-    const allPayments = JSON.parse(
-      localStorage.getItem("payments") || "{}"
-    );
-
+    const allPayments = JSON.parse(localStorage.getItem('payments') || '{}');
     Object.values(allPayments).forEach(studentPayments => {
       if (!Array.isArray(studentPayments)) return;
-
       studentPayments.forEach(payment => {
-        if (
-          payment &&
-          typeof payment.paymentDate === "string" &&
-          payment.paymentDate.substring(0, 7) === currentMonth
-        ) {
+        if (payment && typeof payment.paymentDate === 'string' &&
+            payment.paymentDate.substring(0, 7) === currentMonth) {
           monthlyRevenue += Number(payment.fees) || 0;
         }
       });
     });
-
   } catch (error) {
-    console.error("Revenue calculation error:", error);
+    console.error('Revenue calculation error:', error);
   }
 
-  // 3. UPDATE DASHBOARD
-
-  const admissionElement = document.getElementById(
-    "newAdmissionsStat"
-  );
-
-  const revenueElement = document.getElementById(
-    "monthlyRevenueStat"
-  );
-
-  if (admissionElement) {
-    admissionElement.textContent = newAdmissions;
-  }
-
-  if (revenueElement) {
-    revenueElement.textContent =
-      "₹" + monthlyRevenue.toLocaleString("en-IN");
-  }
+  const admissionElement = $('newAdmissionsStat');
+  const revenueElement = $('monthlyRevenueStat');
+  if (admissionElement) admissionElement.textContent = newAdmissions;
+  if (revenueElement) revenueElement.textContent = '₹' + monthlyRevenue.toLocaleString('en-IN');
 }
 
-// Refresh dashboard statistics
-document.addEventListener("DOMContentLoaded", () => {
-  updateMonthlyDashboardStats();
-});
-
-// Refresh after seat/payment changes
-window.addEventListener("storage", event => {
-  if (event.key === "seats" || event.key === "payments") {
+document.addEventListener('DOMContentLoaded', updateMonthlyDashboardStats);
+window.addEventListener('storage', event => {
+  if (event.key === 'seats' || event.key === 'payments' || event.key === 'admissionHistory') {
     updateMonthlyDashboardStats();
   }
 });
-
-window.addEventListener("focus", updateMonthlyDashboardStats);
-
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) {
-    updateMonthlyDashboardStats();
-  }
+window.addEventListener('focus', updateMonthlyDashboardStats);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateMonthlyDashboardStats();
 });
