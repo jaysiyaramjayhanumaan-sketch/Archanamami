@@ -30,12 +30,23 @@
     message.style.display = 'block';
   }
   function showGate(text) {
-    window.WisdomLicense.authorized = false;
-    if (appShell) appShell.style.display = 'none';
-    if (splash) splash.style.display = 'none';
-    gate.style.display = 'flex';
+  window.WisdomLicense.authorized = false;
+
+  if (appShell) appShell.style.display = 'none';
+
+  // Splash चल रहा हो तो Login Screen को अभी न दिखाएँ
+  if (!window.wisdomSplashFinished) {
+    gate.style.display = 'none';
     if (text) showMessage(text);
+    return;
   }
+
+  if (splash) splash.style.display = 'none';
+
+  gate.style.display = 'flex';
+
+  if (text) showMessage(text);
+}
   function deviceType() {
     return /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
   }
