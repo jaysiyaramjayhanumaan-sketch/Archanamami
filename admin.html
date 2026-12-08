@@ -537,10 +537,25 @@ function calculateExpiry(plan, customDate) {
 }
 
 
-function isExpired(expiryDate) {
+// Firestore expiryAt is a Timestamp. The expiry remains valid through
+// the selected date (23:59:59.999 local time).
+function expiryTimestamp(dateString) {
+  const [y, m, d] = String(dateString).split("-").map(Number);
+  const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999);
+  return firebase.firestore.Timestamp.fromDate(endOfDay);
+}
 
-  return expiryDate < todayString();
+function expiryDateText(customer) {
+  if (customer && customer.expiryAt && typeof customer.expiryAt.toDate === "function") {
+    const d = customer.expiryAt.toDate();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+  return customer && typeof customer.expiryDate === "string" ? customer.expiryDate : "";
+}
 
+function isExpired(value) {
+  const dateString = typeof value === "string" ? value : expiryDateText(value);
+  return !dateString || dateString < todayString();
 }
 
 
@@ -710,10 +725,8 @@ document.getElementById("customerForm")
 
       active: true,
 
-      expiryDate: expiryDate,
-
-      // Timestamp used by Firestore Rules for server-side expiry enforcement.
-      expiryAt: firebase.firestore.Timestamp.fromDate(new Date(expiryDate + "T18:29:59.999Z")),
+      expiryAt: expiryTimestamp(expiryDate),
+      expiryDate: expiryDate, // display/backward compatibility
 
       mobileDeviceId: "",
 
@@ -776,15 +789,14 @@ async function loadCustomers() {
       const data = doc.data();
 
       if (data.role !== "admin") {
-
-        customerData.push({
-
-          uid: doc.id,
-
-          ...data
-
-        });
-
+        // Migrate older license documents that stored expiryDate as a string.
+        if ((!data.expiryAt || typeof data.expiryAt.toDate !== "function") &&
+            typeof data.expiryDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.expiryDate)) {
+          licenses.doc(doc.id).update({ expiryAt: expiryTimestamp(data.expiryDate) })
+            .catch(err => console.warn("Expiry migration failed for", doc.id, err));
+          data.expiryAt = expiryTimestamp(data.expiryDate);
+        }
+        customerData.push({ uid: doc.id, ...data });
       }
 
     });
@@ -869,7 +881,8 @@ function renderCustomers() {
 
   tbody.innerHTML = filtered.map(c => {
 
-    const expired = isExpired(c.expiryDate || "0000-00-00");
+    const expiryText = expiryDateText(c);
+    const expired = isExpired(c);
 
     let status = "";
 
@@ -895,7 +908,7 @@ function renderCustomers() {
 
         <td>${escapeHTML(c.email)}</td>
 
-        <td>${escapeHTML(c.expiryDate)}</td>
+        <td>${escapeHTML(expiryText)}</td>
 
         <td>${status}</td>
 
@@ -973,11 +986,11 @@ function updateStats() {
   const total = customerData.length;
 
   const expired = customerData.filter(c =>
-    isExpired(c.expiryDate || "0000-00-00")
+    isExpired(c)
   ).length;
 
   const active = customerData.filter(c =>
-    c.active && !isExpired(c.expiryDate || "0000-00-00")
+    c.active && !isExpired(c)
   ).length;
 
   const inactive = total - active - expired;
@@ -1041,23 +1054,22 @@ document.getElementById("customerTable")
 
       const baseDate =
 
-        customer.expiryDate > todayString()
-          ? customer.expiryDate
+        expiryDateText(customer) > todayString()
+          ? expiryDateText(customer)
           : todayString();
 
       const newExpiry = addMonths(baseDate, months);
 
       if (!confirm(
-        "पुरानी Expiry: " + customer.expiryDate +
+        "पुरानी Expiry: " + expiryDateText(customer) +
         "\nनई Expiry: " + newExpiry +
         "\nक्या आप जारी रखना चाहते हैं?"
       )) return;
 
       await licenses.doc(uid).update({
 
+        expiryAt: expiryTimestamp(newExpiry),
         expiryDate: newExpiry,
-
-        expiryAt: firebase.firestore.Timestamp.fromDate(new Date(newExpiry + "T18:29:59.999Z")),
 
         active: true
 
@@ -1072,7 +1084,7 @@ document.getElementById("customerTable")
 
       const newExpiry = prompt(
         "नई Expiry Date लिखें (YYYY-MM-DD)",
-        customer.expiryDate
+        expiryDateText(customer)
       );
 
       if (newExpiry === null) return;
@@ -1102,9 +1114,8 @@ document.getElementById("customerTable")
 
       await licenses.doc(uid).update({
 
+        expiryAt: expiryTimestamp(newExpiry),
         expiryDate: newExpiry,
-
-        expiryAt: firebase.firestore.Timestamp.fromDate(new Date(newExpiry + "T18:29:59.999Z")),
 
         active: true
 
