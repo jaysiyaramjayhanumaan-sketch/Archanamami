@@ -296,18 +296,74 @@ function init(){
   const restoreInput=document.createElement('input');restoreInput.type='file';restoreInput.accept='application/json,.json';restoreInput.id='restoreFileInput';restoreInput.hidden=true;restoreInput.addEventListener('change',restoreData);document.body.appendChild(restoreInput);
   renderSeats();renderAlerts();showPage('page-dashboard');
 }
-let wisdomAppStarted = false;
-function startApp(){
-  if (wisdomAppStarted) return;
-  if (window.WisdomLicense && !window.WisdomLicense.authorized) return;
-  wisdomAppStarted = true;
-  const splash=$('splashScreen');const app=$('mainApp');
-  const finish=()=>{splash.classList.add('hide');setTimeout(()=>{splash.style.display='none';app.style.display='block';init();},650);};
-  const sound=$('splashSound');if(sound){sound.volume=.25;const play=sound.play();if(play&&play.catch)play.catch(()=>{});}
-  setTimeout(finish,2200);
+let wisdomSplashStarted = false;
+let wisdomSplashFinished = false;
+let wisdomAppInitialized = false;
+
+function startApp() {
+  const splash = $('splashScreen');
+  const app = $('mainApp');
+  const gate = $('licenseGate');
+
+  // पहले Splash Screen दिखाएँ
+  if (!wisdomSplashStarted) {
+    wisdomSplashStarted = true;
+
+    if (splash) splash.style.display = 'flex';
+
+    const sound = $('splashSound');
+
+    if (sound) {
+      sound.volume = 0.25;
+      const play = sound.play();
+      if (play && play.catch) play.catch(() => {});
+    }
+
+    setTimeout(() => {
+      if (splash) {
+        splash.classList.add('hide');
+
+        setTimeout(() => {
+          splash.style.display = 'none';
+          wisdomSplashFinished = true;
+          window.wisdomSplashFinished = true;
+
+          startApp();
+        }, 650);
+      } else {
+        wisdomSplashFinished = true;
+        window.wisdomSplashFinished = true;
+        startApp();
+      }
+    }, 2200);
+
+    return;
+  }
+
+  // Splash पूरा होने तक आगे न बढ़ें
+  if (!wisdomSplashFinished) return;
+
+  // License नहीं है तो Login Screen दिखाएँ
+  if (window.WisdomLicense && !window.WisdomLicense.authorized) {
+    if (app) app.style.display = 'none';
+    if (gate) gate.style.display = 'flex';
+    return;
+  }
+
+  // License सही है तो Dashboard खोलें
+  if (gate) gate.style.display = 'none';
+
+  if (app) app.style.display = 'block';
+
+  if (!wisdomAppInitialized) {
+    wisdomAppInitialized = true;
+    init();
+  }
 }
+
 window.startWisdomApp = startApp;
-document.addEventListener('DOMContentLoaded',startApp);
+
+document.addEventListener('DOMContentLoaded', startApp);
 window.editSeat=editSeat;window.closeModal=closeModal;window.saveSeat=saveSeat;window.deleteSeat=deleteSeat;window.openSMS=openSMS;window.openWhatsApp=openWhatsApp;window.restoreDataFromAndroid=restoreDataFromAndroid;window.downloadPDF=downloadPDF;window.downloadOverduePDF=downloadOverduePDF;window.downloadStudentPhotoListPDF=downloadStudentPhotoListPDF;window.downloadStudentPhotosPDF=downloadStudentPhotosPDF;window.showNotifications=showNotifications;window.updateOverdueRemarks=updateOverdueRemarks;
 
 window.showPage=showPage;
