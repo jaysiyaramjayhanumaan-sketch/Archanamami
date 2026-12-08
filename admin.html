@@ -381,7 +381,7 @@ th {
   <h3>Important Information</h3>
   <p class="note">
     1. प्रत्येक ग्राहक के लिए एक मोबाइल और एक डेस्कटॉप की अनुमति है।<br>
-    2. Device Reset करने पर पुरानी Device ID खाली हो जाएगी।<br>
+    2. Admin Mobile, Desktop या दोनों Device IDs अलग-अलग Reset कर सकता है।<br>
     3. Deactivate करने पर ग्राहक का License बंद होगा।<br>
     4. Expiry Date निकलने पर ग्राहक का License expired माना जाएगा।<br>
     5. Delete बटन Firestore License रिकॉर्ड हटाता है,
@@ -712,6 +712,9 @@ document.getElementById("customerForm")
 
       expiryDate: expiryDate,
 
+      // Timestamp used by Firestore Rules for server-side expiry enforcement.
+      expiryAt: firebase.firestore.Timestamp.fromDate(new Date(expiryDate + "T18:29:59.999Z")),
+
       mobileDeviceId: "",
 
       desktopDeviceId: "",
@@ -927,9 +930,21 @@ function renderCustomers() {
           </button>
 
           <button class="warning"
+            data-action="resetMobile"
+            data-uid="${escapeHTML(c.uid)}">
+            Reset Mobile
+          </button>
+
+          <button class="warning"
+            data-action="resetDesktop"
+            data-uid="${escapeHTML(c.uid)}">
+            Reset Desktop
+          </button>
+
+          <button class="secondary"
             data-action="reset"
             data-uid="${escapeHTML(c.uid)}">
-            Reset Devices
+            Reset Both
           </button>
 
           <button class="danger"
@@ -1042,6 +1057,8 @@ document.getElementById("customerTable")
 
         expiryDate: newExpiry,
 
+        expiryAt: firebase.firestore.Timestamp.fromDate(new Date(newExpiry + "T18:29:59.999Z")),
+
         active: true
 
       });
@@ -1087,6 +1104,8 @@ document.getElementById("customerTable")
 
         expiryDate: newExpiry,
 
+        expiryAt: firebase.firestore.Timestamp.fromDate(new Date(newExpiry + "T18:29:59.999Z")),
+
         active: true
 
       });
@@ -1096,21 +1115,15 @@ document.getElementById("customerTable")
     }
 
 
-    else if (action === "reset") {
+    else if (action === "resetMobile" || action === "resetDesktop" || action === "reset") {
 
-      if (!confirm(
-        "इस ग्राहक की Mobile और Desktop दोनों Device IDs Reset करें?"
-      )) return;
-
-      await licenses.doc(uid).update({
-
-        mobileDeviceId: "",
-
-        desktopDeviceId: ""
-
-      });
-
-      showMessage("दोनों Devices Reset हो गए!");
+      const update = {};
+      if (action === "resetMobile" || action === "reset") update.mobileDeviceId = "";
+      if (action === "resetDesktop" || action === "reset") update.desktopDeviceId = "";
+      const label = action === "resetMobile" ? "Mobile" : action === "resetDesktop" ? "Desktop" : "Mobile और Desktop दोनों";
+      if (!confirm("इस ग्राहक का " + label + " Device Reset करें?")) return;
+      await licenses.doc(uid).update(update);
+      showMessage(label + " Device Reset हो गया!");
 
     }
 
