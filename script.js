@@ -465,14 +465,18 @@ function updateOverdueRemarks() {
 
 /* ---------------- FEE ALERTS ---------------- */
 
+
 function renderAlerts() {
   const list = $('alertsList');
   if (!list) return;
+
   list.innerHTML = '';
+
   const alerts = seats.filter(s => isOccupied(s) && getStatus(s.dueDate).priority < 3)
     .sort((a, b) => getStatus(a.dueDate).priority - getStatus(b.dueDate).priority || a.seatNo - b.seatNo);
 
   $('alertCount').textContent = `${alerts.length} alert${alerts.length === 1 ? '' : 's'}`;
+
   if (!alerts.length) {
     list.innerHTML = '<div class="empty-alert">No fee alerts right now.</div>';
     updateStats();
@@ -481,17 +485,76 @@ function renderAlerts() {
 
   alerts.forEach(s => {
     const st = getStatus(s.dueDate);
+
     const row = document.createElement('div');
     row.className = `alert-item ${st.priority === 1 ? 'overdue-alert' : 'due-alert'}`;
+
     const text = document.createElement('span');
     text.textContent = `${st.priority === 1 ? '🚨' : '⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.textContent = 'View';
-    edit.addEventListener('click', () => editSeatByNo(s.seatNo));
-    row.append(text, edit);
+
+    // Button container
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
+
+    // Common button design
+    const createButton = (label, background, callback) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.style.cssText = `
+        padding:7px 12px;
+        border:0;
+        border-radius:7px;
+        background:${background};
+        color:#fff;
+        font-family:inherit;
+        font-size:12px;
+        font-weight:600;
+        cursor:pointer;
+        white-space:nowrap;
+      `;
+      button.addEventListener('click', callback);
+      return button;
+    };
+
+    // View Button
+    const edit = createButton('View', '#52647f', () => {
+      editSeatByNo(s.seatNo);
+    });
+
+    // WhatsApp Button
+    const whatsapp = createButton('WhatsApp', '#159b58', () => {
+      if (!cleanPhone(s.mobile)) {
+        alert('Student mobile number is not available.');
+        return;
+      }
+      openWhatsApp(s.mobile, s.name, s.dueDate);
+    });
+
+    // SMS Button
+    const sms = createButton('SMS', '#2563b8', () => {
+      if (!cleanPhone(s.mobile)) {
+        alert('Student mobile number is not available.');
+        return;
+      }
+      openSMS(s.mobile, s.name, s.dueDate);
+    });
+
+    // Call Button
+    const call = createButton('Call', '#16834a', () => {
+      const phone = cleanPhone(s.mobile);
+      if (!phone) {
+        alert('Student mobile number is not available.');
+        return;
+      }
+      window.location.href = `tel:${phone}`;
+    });
+
+    actions.append(edit, whatsapp, sms, call);
+    row.append(text, actions);
     list.appendChild(row);
   });
+
   updateStats();
 }
 
@@ -601,7 +664,6 @@ function openWhatsApp(number, name, dueDateStr) {
   }
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
 }
-
 /* ---------------- SEARCH ---------------- */
 
 function searchSeats() {
