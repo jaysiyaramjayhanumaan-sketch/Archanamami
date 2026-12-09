@@ -421,8 +421,9 @@ function saveSeat() {
   saveToStorage();
   closeModal();
   renderSeats(false, currentFilter);
-  renderAlerts();
-  updateMonthlyDashboardStats();
+renderAlerts();
+refreshSearchResult();
+updateMonthlyDashboardStats();
   showToast('Seat details saved successfully.');
 }
 
@@ -460,6 +461,7 @@ function updateOverdueRemarks() {
   saveToStorage();
   renderSeats(false, currentFilter);
   renderAlerts();
+refreshSearchResult();
   showToast('Overdue remarks updated.');
 }
 
@@ -666,38 +668,113 @@ function openWhatsApp(number, name, dueDateStr) {
 }
 /* ---------------- SEARCH ---------------- */
 
+
 function searchSeats() {
   const type = $('searchType').value;
   const raw = $('searchInput').value.trim();
   const result = $('searchResult');
+
   result.innerHTML = '';
+
   if (!raw) {
     result.innerHTML = '<div class="empty-alert">Please enter a search term.</div>';
     return;
   }
+
   const found = seats.find(s => type === 'name'
     ? (s.name || '').trim().toLowerCase() === raw.toLowerCase()
     : Number(s.seatNo) === Number(raw));
 
   if (!found) {
     result.innerHTML = '<div class="empty-alert">No matching seat found.</div>';
+    $('clearSearchBtn').style.display = 'inline-flex';
     return;
   }
 
   const status = getStatus(found.dueDate);
   const box = document.createElement('div');
+
   box.className = 'seat-card';
   box.style.maxWidth = '440px';
-  box.innerHTML = `<div class="seat-card-head"><span class="seat-number">SEAT ${found.seatNo}</span><span class="seat-state ${status.class}">${status.text || 'Occupied'}</span></div><div class="student-row"><div class="student-initial">${escapeHTML(studentInitial(found.name))}</div><div><div class="student-name">${escapeHTML(found.name)}</div><div class="student-mobile">${escapeHTML(found.mobile)}</div></div></div><div class="student-details"><div class="detail-item"><small>Admission</small><b>${escapeHTML(formatDate(found.admissionDate))}</b></div><div class="detail-item"><small>Due date</small><b>${escapeHTML(formatDate(found.dueDate))}</b></div><div class="detail-item"><small>Fees</small><b>₹${escapeHTML(found.fees || '0')}</b></div><div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(found.outstanding || '0')}</b></div></div>`;
+
+  const photo = found.photo
+    ? `<img class="student-photo"
+         src="${escapeHTML(found.photo)}"
+         alt="Student photo"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+       <div class="student-initial" style="display:none">
+         ${escapeHTML(studentInitial(found.name))}
+       </div>`
+    : `<div class="student-initial">
+         ${escapeHTML(studentInitial(found.name))}
+       </div>`;
+
+  box.innerHTML = `
+    <div class="seat-card-head">
+      <span class="seat-number">SEAT ${found.seatNo}</span>
+      <span class="seat-state ${status.class}">
+        ${escapeHTML(status.text || 'Occupied')}
+      </span>
+    </div>
+
+    <div class="student-row">
+      ${photo}
+      <div>
+        <div class="student-name">${escapeHTML(found.name)}</div>
+        <div class="student-mobile">${escapeHTML(found.mobile || '')}</div>
+      </div>
+    </div>
+
+    <div class="student-details">
+      <div class="detail-item">
+        <small>Admission</small>
+        <b>${escapeHTML(formatDate(found.admissionDate))}</b>
+      </div>
+      <div class="detail-item">
+        <small>Due date</small>
+        <b>${escapeHTML(formatDate(found.dueDate))}</b>
+      </div>
+      <div class="detail-item">
+        <small>Fees</small>
+        <b>₹${escapeHTML(found.fees || '0')}</b>
+      </div>
+      <div class="detail-item">
+        <small>Outstanding</small>
+        <b>₹${escapeHTML(found.outstanding || '0')}</b>
+      </div>
+      <div class="detail-item">
+        <small>Months</small>
+        <b>${escapeHTML(found.months || '—')}</b>
+      </div>
+      <div class="detail-item">
+        <small>Remark</small>
+        <b>${escapeHTML(found.remark || '—')}</b>
+      </div>
+    </div>
+  `;
+
   const btn = document.createElement('button');
   btn.className = 'mini-edit';
   btn.textContent = 'Edit Student';
   btn.style.marginTop = '12px';
+
   btn.addEventListener('click', () => editSeatByNo(found.seatNo));
+
   box.appendChild(btn);
   result.appendChild(box);
+
   $('clearSearchBtn').style.display = 'inline-flex';
 }
+
+function refreshSearchResult() {
+  const input = $('searchInput');
+
+  if (input && input.value.trim()) {
+    searchSeats();
+  }
+}
+
+
 
 /* ---------------- BACKUP / RESTORE ---------------- */
 
@@ -801,6 +878,7 @@ function restoreData(event) {
       restoreBackupObject(data);
       renderSeats();
       renderAlerts();
+refreshSearchResult();
       updateMonthlyDashboardStats();
       showToast('Data and admission history restored successfully.');
     } catch (err) {
@@ -819,6 +897,7 @@ function restoreDataFromAndroid(jsonStr) {
     restoreBackupObject(data);
     renderSeats();
     renderAlerts();
+refreshSearchResult();
     updateMonthlyDashboardStats();
     alert('Data restored successfully from Android!');
   } catch (e) {
