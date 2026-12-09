@@ -485,47 +485,11 @@ function renderAlerts() {
     row.className = `alert-item ${st.priority === 1 ? 'overdue-alert' : 'due-alert'}`;
     const text = document.createElement('span');
     text.textContent = `${st.priority === 1 ? '🚨' : '⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
-    // Four alert actions: View, WhatsApp, SMS and Call.
-    const actions = document.createElement('div');
-    actions.className = 'alert-actions';
-    actions.style.display = 'flex';
-    actions.style.flexWrap = 'wrap';
-    actions.style.gap = '6px';
-    actions.style.marginTop = '8px';
-
-    const makeAction = (label, className, handler) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `alert-action-btn ${className}`;
-      button.textContent = label;
-      button.style.padding = '7px 10px';
-      button.style.borderRadius = '8px';
-      button.style.cursor = 'pointer';
-      button.addEventListener('click', handler);
-      return button;
-    };
-
-    const viewBtn = makeAction('View', 'alert-view', () => editSeatByNo(s.seatNo));
-    const hasMobile = !!String(s.mobile || '').replace(/\D/g, '');
-    const whatsappBtn = makeAction('WhatsApp', 'alert-whatsapp', () => {
-      if (hasMobile) openWhatsApp(s.mobile, s.name, s.dueDate);
-      else alert('इस विद्यार्थी का मोबाइल नंबर उपलब्ध नहीं है।');
-    });
-    const smsBtn = makeAction('SMS', 'alert-sms', () => {
-      if (hasMobile) openSMS(s.mobile, s.name, s.dueDate);
-      else alert('इस विद्यार्थी का मोबाइल नंबर उपलब्ध नहीं है।');
-    });
-    const callBtn = makeAction('Call', 'alert-call', () => {
-      if (hasMobile) window.location.href = `tel:${String(s.mobile).replace(/[^0-9+]/g, '')}`;
-      else alert('इस विद्यार्थी का मोबाइल नंबर उपलब्ध नहीं है।');
-    });
-
-    [whatsappBtn, smsBtn, callBtn].forEach(button => {
-      button.disabled = !hasMobile;
-      if (!hasMobile) button.title = 'Mobile number not available';
-    });
-    actions.append(viewBtn, whatsappBtn, smsBtn, callBtn);
-    row.append(text, actions);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'View';
+    edit.addEventListener('click', () => editSeatByNo(s.seatNo));
+    row.append(text, edit);
     list.appendChild(row);
   });
   updateStats();
@@ -538,7 +502,8 @@ const PAGE_TITLES = {
   'page-seat-management': 'Seat Management',
   'page-fee-alerts': 'Fee Alerts',
   'page-reports': 'Reports',
-  'page-backup-storage': 'Backup & Storage'
+  'page-backup-storage': 'Backup & Storage',
+  'page-admission-history': 'Admission History'
 };
 
 function showPage(pageId) {
@@ -551,6 +516,7 @@ function showPage(pageId) {
     $('alertsCard').style.display = 'block';
     renderAlerts();
   }
+  if (pageId === 'page-admission-history') renderAdmissionHistory();
   $('sidebar').classList.remove('open');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -999,6 +965,124 @@ async function downloadStudentPhotosPDF() {
   exportPdf(doc, 'wisdom-library-student-photos.pdf');
 }
 
+/* ---------------- ADMISSION HISTORY SCREEN ---------------- */
+
+function createAdmissionHistoryUI() {
+  if ($('page-admission-history')) return;
+
+  const firstPage = document.querySelector('.app-page');
+  if (!firstPage || !firstPage.parentElement) return;
+
+  const page = document.createElement('section');
+  page.id = 'page-admission-history';
+  page.className = 'app-page';
+  page.innerHTML = `
+    <style>
+      #page-admission-history .history-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+      #page-admission-history .history-toolbar input,#page-admission-history .history-toolbar select{min-width:170px;flex:1;padding:11px 12px;border:1px solid #d8deea;border-radius:10px;background:var(--card-bg,#fff);color:inherit}
+      #page-admission-history .history-summary{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+      #page-admission-history .history-chip{padding:10px 14px;border-radius:10px;background:rgba(80,110,180,.10);font-weight:600}
+      #page-admission-history .history-table-wrap{width:100%;overflow:auto;border-radius:12px;border:1px solid rgba(130,145,170,.25)}
+      #page-admission-history table{width:100%;border-collapse:collapse;min-width:850px;font-size:13px}
+      #page-admission-history th,#page-admission-history td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(130,145,170,.2);white-space:nowrap}
+      #page-admission-history th{background:rgba(80,110,180,.10);font-weight:700}
+      #page-admission-history .history-status{display:inline-block;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700}
+      #page-admission-history .history-status.active{background:#dcfce7;color:#166534}
+      #page-admission-history .history-status.left{background:#fee2e2;color:#991b1b}
+      #page-admission-history .history-empty{padding:28px;text-align:center;opacity:.7}
+      #page-admission-history .history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      #page-admission-history .history-count{font-size:13px;opacity:.75}
+    </style>
+    <div class="page-header history-head">
+      <div><h2>Admission History</h2><p>सभी पुराने और वर्तमान विद्यार्थियों का स्थायी रिकॉर्ड</p></div>
+      <button type="button" id="refreshAdmissionHistory" class="primary-btn">Refresh</button>
+    </div>
+    <div class="history-summary">
+      <div class="history-chip">Total Admissions: <span id="historyTotal">0</span></div>
+      <div class="history-chip">Active: <span id="historyActive">0</span></div>
+      <div class="history-chip">Left: <span id="historyLeft">0</span></div>
+    </div>
+    <div class="history-toolbar">
+      <input id="historySearch" type="search" placeholder="Search name, mobile or seat number…" aria-label="Search admission history">
+      <select id="historyStatus"><option value="all">All Records</option><option value="active">Active Students</option><option value="left">Students Left</option></select>
+      <select id="historySort"><option value="newest">Newest Admission First</option><option value="oldest">Oldest Admission First</option></select>
+    </div>
+    <div class="history-count" id="historyResultCount"></div>
+    <div class="history-table-wrap">
+      <table><thead><tr><th>#</th><th>Student Name</th><th>Mobile</th><th>Seat</th><th>Admission Date</th><th>Months</th><th>Due Date</th><th>Fees</th><th>Status</th><th>Left Date</th></tr></thead>
+      <tbody id="admissionHistoryRows"></tbody></table>
+      <div class="history-empty" id="admissionHistoryEmpty" style="display:none">अभी कोई Admission History रिकॉर्ड उपलब्ध नहीं है।</div>
+    </div>`;
+  firstPage.parentElement.appendChild(page);
+
+  // Add only one Admission History menu item
+const navContainer = document.querySelector('.side-nav');
+
+if (
+  navContainer &&
+  !navContainer.querySelector('[data-page="page-admission-history"]')
+) {
+  const link = document.createElement('a');
+
+  link.className = 'nav-link';
+  link.dataset.page = 'page-admission-history';
+  link.href = '#';
+  link.innerHTML = '<span>Admission History</span>';
+
+  navContainer.appendChild(link);
+}
+
+  $('historySearch').addEventListener('input', renderAdmissionHistory);
+  $('historyStatus').addEventListener('change', renderAdmissionHistory);
+  $('historySort').addEventListener('change', renderAdmissionHistory);
+  $('refreshAdmissionHistory').addEventListener('click', () => {
+    try { admissionHistory = JSON.parse(localStorage.getItem('admissionHistory') || '[]'); }
+    catch (_) { admissionHistory = []; }
+    renderAdmissionHistory();
+  });
+}
+
+function renderAdmissionHistory() {
+  const body = $('admissionHistoryRows');
+  if (!body) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem('admissionHistory') || '[]');
+    if (Array.isArray(saved)) admissionHistory = saved;
+  } catch (_) {}
+
+  const total = admissionHistory.length;
+  const active = admissionHistory.filter(r => r.status === 'active').length;
+  const left = admissionHistory.filter(r => r.status === 'left').length;
+  $('historyTotal').textContent = total;
+  $('historyActive').textContent = active;
+  $('historyLeft').textContent = left;
+
+  const term = ($('historySearch').value || '').trim().toLowerCase();
+  const status = $('historyStatus').value;
+  const direction = $('historySort').value;
+  let rows = admissionHistory.filter(r => {
+    const matchesStatus = status === 'all' || r.status === status;
+    const haystack = [r.name, r.mobile, r.seatNo].join(' ').toLowerCase();
+    return matchesStatus && (!term || haystack.includes(term));
+  });
+  rows.sort((a,b) => {
+    const diff = String(a.admissionDate || '').localeCompare(String(b.admissionDate || ''));
+    return direction === 'oldest' ? diff : -diff;
+  });
+
+  body.innerHTML = rows.map((r,i) => `
+    <tr>
+      <td>${i+1}</td><td>${escapeHTML(r.name || '—')}</td><td>${escapeHTML(r.mobile || '—')}</td>
+      <td>${escapeHTML(r.seatNo || '—')}</td><td>${escapeHTML(formatDate(r.admissionDate) || '—')}</td>
+      <td>${escapeHTML(r.months || '—')}</td><td>${escapeHTML(formatDate(r.dueDate) || '—')}</td>
+      <td>${r.fees === '' ? '—' : '₹'+escapeHTML(r.fees)}</td>
+      <td><span class="history-status ${r.status === 'left' ? 'left' : 'active'}">${r.status === 'left' ? 'Left' : 'Active'}</span></td>
+      <td>${escapeHTML(formatDate(r.leftDate) || '—')}</td>
+    </tr>`).join('');
+  $('historyResultCount').textContent = `Showing ${rows.length} of ${total} records`;
+  $('admissionHistoryEmpty').style.display = rows.length ? 'none' : 'block';
+}
+
 /* ---------------- FILTERS & INIT ---------------- */
 
 function setFilter(filter) {
@@ -1008,6 +1092,7 @@ function setFilter(filter) {
 }
 
 function init() {
+  createAdmissionHistoryUI();
   $('todayLabel').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
   $('yearLabel').textContent = new Date().getFullYear();
 
