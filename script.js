@@ -1016,6 +1016,7 @@ function createAdmissionHistoryUI() {
   firstPage.parentElement.appendChild(page);
 
   // Add only one Admission History menu item
+// Add Admission History using the existing sidebar button design
 const navContainer = document.querySelector('.side-nav');
 
 if (
@@ -1027,7 +1028,8 @@ if (
   link.className = 'nav-link';
   link.dataset.page = 'page-admission-history';
   link.href = '#';
-  link.innerHTML = '<span>Admission History</span>';
+
+  link.innerHTML = '<span>📋</span>Admission History';
 
   navContainer.appendChild(link);
 }
