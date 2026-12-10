@@ -491,15 +491,41 @@ function renderAlerts() {
   alerts.forEach(s => {
     const st = getStatus(s.dueDate);
 
-    const row = document.createElement('div');
-    row.className = `alert-item ${st.priority === 1 ? 'overdue-alert' : 'due-alert'}`;
+   
+const row = document.createElement('div');
+row.className = `alert-item ${st.priority === 1 ? 'overdue-alert' : 'due-alert'}`;
 
-    const text = document.createElement('span');
-    text.textContent = `${st.priority === 1 ? '🚨' : '⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
+row.style.cssText = `
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+`;
 
-    // Button container
-    const actions = document.createElement('div');
-    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
+const text = document.createElement('span');
+text.textContent = `${st.priority === 1 ? '🚨' : '⏳'} Seat ${s.seatNo} · ${s.name} · ${st.text}`;
+
+text.style.cssText = `
+  flex:1;
+  min-width:0;
+`;
+
+const actions = document.createElement('div');
+actions.style.cssText = `
+  display:flex;
+  flex-wrap:nowrap;
+  gap:4px;
+  align-items:center;
+  flex-shrink:0;
+`;
+
+    actions.style.cssText = `
+  display:flex;
+  flex-wrap:nowrap;
+  gap:4px;
+  align-items:center;
+  flex-shrink:0;
+`;
 
     // Common button design
     const createButton = (label, background, callback) => {
@@ -507,13 +533,13 @@ function renderAlerts() {
       button.type = 'button';
       button.textContent = label;
       button.style.cssText = `
-        padding:7px 12px;
+        padding:5px 8px;
         border:0;
         border-radius:7px;
         background:${background};
         color:#fff;
         font-family:inherit;
-        font-size:12px;
+        font-size:11px;
         font-weight:600;
         cursor:pointer;
         white-space:nowrap;
