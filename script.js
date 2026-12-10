@@ -316,7 +316,15 @@ function renderSeats(showEmptyOnly = false, filter = currentFilter) {
           <div class="detail-item"><small>Months</small><b>${escapeHTML(seat.months || '—')}</b></div>
           <div class="detail-item"><small>Fees</small><b>₹${escapeHTML(seat.fees || '0')}</b></div>
           <div class="detail-item"><small>Outstanding</small><b>₹${escapeHTML(seat.outstanding || '0')}</b></div>
-          <div class="detail-item"><small>Remark</small><b>${escapeHTML(seat.remark || '—')}</b></div>
+          <div class="detail-item">
+  <small>Remark</small>
+  <b>
+    ${escapeHTML(seat.remark || '—')}
+    ${status.priority === 1
+      ? '<br><span style="color:#dc2626;font-weight:700;">Overdue</span>'
+      : ''}
+  </b>
+</div>
         </div>
         <div class="seat-card-footer"><span class="remark-text">${status.text ? escapeHTML(status.text) : 'Student record'}</span><button class="mini-edit" type="button">Edit</button></div>`;
       card.querySelector('button').addEventListener('click', e => {
@@ -370,8 +378,7 @@ function updateDueDate() {
   const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   d.setDate(Math.min(originalDay, lastDay));
   $('editDueDate').value = localDateString(d);
-  if (dayDifference($('editDueDate').value) < 0) $('editRemark').value = 'Overdue';
-  else if (($('editRemark').value || '').toLowerCase() === 'overdue') $('editRemark').value = '';
+ 
 }
 
 /* ---------------- SAVE / DELETE STUDENT ---------------- */
@@ -448,22 +455,18 @@ function deleteSeat() {
   showToast('Seat data deleted. Admission history preserved.');
 }
 
+
 function updateOverdueRemarks() {
-  seats.forEach(s => {
-    if (!s.dueDate) return;
-    const diff = dayDifference(s.dueDate);
-    if (diff < 0) {
-      if (!s.remark || s.remark.toLowerCase() === 'overdue') s.remark = 'Overdue';
-    } else if ((s.remark || '').toLowerCase() === 'overdue') {
-      s.remark = '';
-    }
-  });
+  // Original student remarks will never be changed.
+  // Overdue status is displayed separately from the due date.
   saveToStorage();
   renderSeats(false, currentFilter);
   renderAlerts();
-refreshSearchResult();
-  showToast('Overdue remarks updated.');
+  refreshSearchResult();
+  showToast('Overdue status updated successfully.');
 }
+
+ 
 
 /* ---------------- FEE ALERTS ---------------- */
 
@@ -1293,11 +1296,7 @@ function init() {
     $('photoPlaceholder').style.display = 'block';
     $('editPhoto').value = '';
   });
-  $('editDueDate').addEventListener('change', () => {
-    const diff = dayDifference($('editDueDate').value);
-    if (diff !== null && diff < 0) $('editRemark').value = 'Overdue';
-    else if (($('editRemark').value || '').toLowerCase() === 'overdue') $('editRemark').value = '';
-  });
+  
 
   $('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
   document.querySelectorAll('.nav-link[data-page]').forEach(a => a.addEventListener('click', e => {
