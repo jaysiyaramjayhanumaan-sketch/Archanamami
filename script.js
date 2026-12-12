@@ -168,11 +168,55 @@ function findActiveAdmission(studentId) {
   return admissionHistory.find(r => r.status === 'active' && r.studentId === studentId);
 }
 
+
 function addAdmission(seat) {
+  const studentName = String(seat.name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+
+  const studentMobile = String(seat.mobile || '')
+    .replace(/\D/g, '');
+
+  // Check whether the same student already exists in history.
+  const existingRecord = admissionHistory.find(record => {
+    const oldName = String(record.name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+
+    const oldMobile = String(record.mobile || '')
+      .replace(/\D/g, '');
+
+    return studentName &&
+           studentMobile &&
+           oldName === studentName &&
+           oldMobile === studentMobile;
+  });
+
+  // If student already exists, reuse the old history record.
+  if (existingRecord) {
+    seat.studentId = existingRecord.studentId;
+
+    existingRecord.seatNo = seat.seatNo;
+    existingRecord.name = seat.name;
+    existingRecord.mobile = seat.mobile;
+    existingRecord.months = seat.months;
+    existingRecord.dueDate = seat.dueDate;
+    existingRecord.fees = seat.fees;
+    existingRecord.status = 'active';
+    existingRecord.leftDate = '';
+
+    saveAdmissionHistory();
+    return;
+  }
+
+  // Otherwise create a completely new admission record.
   seat.studentId = createId('student');
   admissionHistory.push(makeAdmissionRecord(seat));
   saveAdmissionHistory();
 }
+
 
 function closeAdmission(seat, leftDate = localDateString()) {
   if (!seat?.studentId) return;
@@ -348,6 +392,7 @@ function editSeat(index) {
   editIndex = index;
   const seat = seats[index];
   if (!seat) return;
+  refreshTransferSeatOptions();
   ['Name', 'Mobile', 'AdmissionDate', 'Months', 'DueDate', 'Fees', 'Outstanding', 'Remark'].forEach(field => {
     const key = field.charAt(0).toLowerCase() + field.slice(1);
     const el = $('edit' + field);
@@ -382,6 +427,101 @@ function updateDueDate() {
 }
 
 /* ---------------- SAVE / DELETE STUDENT ---------------- */
+/* ---------------- TRANSFER STUDENT TO EMPTY SEAT ---------------- */
+
+function refreshTransferSeatOptions() {
+  const box = $('transferSeatBox');
+  const select = $('transferSeatSelect');
+
+  if (!box || !select || editIndex === null) return;
+
+  const sourceSeat = seats[editIndex];
+
+  if (!isOccupied(sourceSeat)) {
+    box.style.display = 'none';
+    return;
+  }
+
+  box.style.display = 'block';
+  select.innerHTML = '<option value="">Select Empty Seat</option>';
+
+  seats
+    .filter(s => !isOccupied(s) && Number(s.seatNo) !== Number(sourceSeat.seatNo))
+    .sort((a, b) => a.seatNo - b.seatNo)
+    .forEach(s => {
+      const option = document.createElement('option');
+      option.value = s.seatNo;
+      option.textContent = 'Seat ' + s.seatNo;
+      select.appendChild(option);
+    });
+}
+
+function transferSeat() {
+  if (editIndex === null || !seats[editIndex]) return;
+
+  const sourceSeat = seats[editIndex];
+  const targetSeatNo = Number($('transferSeatSelect').value);
+
+  if (!isOccupied(sourceSeat)) {
+    alert('No student found in this seat.');
+    return;
+  }
+
+  if (!targetSeatNo) {
+    alert('Please select an empty seat.');
+    return;
+  }
+
+  const targetIndex = seats.findIndex(
+    s => Number(s.seatNo) === targetSeatNo
+  );
+
+  if (targetIndex < 0 || isOccupied(seats[targetIndex])) {
+    alert('Selected seat is not empty. Please select another seat.');
+    refreshTransferSeatOptions();
+    return;
+  }
+
+  const oldSeatNo = sourceSeat.seatNo;
+  const newSeatNo = seats[targetIndex].seatNo;
+
+  if (!confirm(
+    'Transfer ' + sourceSeat.name +
+    ' from Seat ' + oldSeatNo +
+    ' to Seat ' + newSeatNo + ' ?'
+  )) return;
+
+  // Preserve the complete student record.
+  const movedStudent = {
+    ...sourceSeat,
+    seatNo: newSeatNo,
+    studentId: sourceSeat.studentId || createId('student')
+  };
+
+  // Put student in the selected empty seat.
+  seats[targetIndex] = movedStudent;
+
+  // Make the previous seat completely empty.
+  seats[editIndex] = emptySeat(oldSeatNo);
+
+  // Update existing admission history without creating a new admission.
+  syncActiveAdmission(movedStudent);
+
+  saveToStorage();
+  saveAdmissionHistory();
+
+  closeModal();
+
+  renderSeats(false, currentFilter);
+  renderAlerts();
+  refreshSearchResult();
+  updateMonthlyDashboardStats();
+
+  showToast(
+    'Student transferred from Seat ' +
+    oldSeatNo + ' to Seat ' + newSeatNo + ' successfully.'
+  );
+}
 
 function saveSeat() {
   if (editIndex === null || !seats[editIndex]) return;
@@ -582,8 +722,25 @@ actions.style.cssText = `
     });
 
     actions.append(edit, whatsapp, sms, call);
-    row.append(text, actions);
-    list.appendChild(row);
+    // Student name and due status on the first line
+row.style.display = 'flex';
+row.style.flexDirection = 'column';
+row.style.alignItems = 'stretch';
+row.style.gap = '8px';
+
+text.style.display = 'block';
+text.style.fontWeight = '600';
+text.style.width = '100%';
+
+// Four buttons on the next line
+actions.style.display = 'flex';
+actions.style.flexDirection = 'row';
+actions.style.flexWrap = 'wrap';
+actions.style.gap = '8px';
+actions.style.marginTop = '0';
+
+row.append(text, actions);
+list.appendChild(row);
   });
 
   updateStats();
@@ -1411,6 +1568,7 @@ window.editSeat = editSeat;
 window.closeModal = closeModal;
 window.saveSeat = saveSeat;
 window.deleteSeat = deleteSeat;
+window.transferSeat = transferSeat;
 window.openSMS = openSMS;
 window.openWhatsApp = openWhatsApp;
 window.restoreDataFromAndroid = restoreDataFromAndroid;
