@@ -152,6 +152,19 @@
 <label class="full-field">Remark<textarea id="editRemark" placeholder="Add a remark" rows="2"></textarea></label>
 </div>
 <div class="photo-upload"><div><b>Student Photo</b><small>Choose a clear profile photo</small></div><input accept="image/*" id="editPhoto" type="file"/><div class="photo-preview-wrap"><img alt="Student photo preview" id="photoPreview" src=""/><span id="photoPlaceholder">No photo selected</span></div><button class="text-button danger-text" id="removePhotoBtn" type="button">Remove photo</button></div>
+<!-- TRANSFER STUDENT TO EMPTY SEAT -->
+<div id="transferSeatBox" style="display:none; margin:18px 0; padding:15px; border:1px solid #b8c9e5; border-radius:12px; background:rgba(40,120,220,0.06);">
+  <b style="display:block; margin-bottom:8px;">Transfer Student to Another Seat</b>
+  <p style="font-size:13px; margin:0 0 10px; color:#64748b;">
+    Select an empty seat. Student's complete details will be transferred.
+  </p>
+  <select id="transferSeatSelect" style="width:100%; padding:11px; border:1px solid #b8c9e5; border-radius:8px; margin-bottom:10px;">
+    <option value="">Select Empty Seat</option>
+  </select>
+  <button class="primary-button" type="button" onclick="transferSeat()">
+    Transfer Student
+  </button>
+</div>
 <div class="modal-actions">
 <a class="contact-button" href="tel:" id="callBtn">☎ Call</a>
 <div class="modal-actions-right"><button class="danger-button" onclick="deleteSeat()" type="button">Delete</button><button class="secondary-button" onclick="closeModal()" type="button">Cancel</button><button class="primary-button" onclick="saveSeat()" type="button">Save Changes</button></div>
