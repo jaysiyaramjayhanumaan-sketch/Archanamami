@@ -814,13 +814,147 @@ function openSMS(number, name, dueDateStr) {
   const days = -dayDifference(dueDateStr);
   const date = formatDate(dueDateStr);
   let message;
-  if (days > 11) {
-    message = `Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
-  } else if (days > 5) {
-    message = `Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  } else {
-    message = `Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  }
+
+if (dueDays > 11) {
+
+    // STRICT & FINAL PROFESSIONAL REMINDER
+    message = `📢 *Important Fees Reminder — Wisdom Library*
+
+प्रिय ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से बकाया है और अब *${dueDays} दिन* हो चुके हैं।
+
+आपको पहले भी कई बार फीस के संबंध में रिमाइंडर भेजे जा चुके हैं, लेकिन अभी तक आपकी ओर से कोई जवाब प्राप्त नहीं हुआ है।
+
+कृपया निम्न में से किसी एक बात की पुष्टि अवश्य करें:
+
+1️⃣ यदि आपने फीस जमा कर दी है, तो कृपया पेमेंट का स्क्रीनशॉट भेजें।
+2️⃣ यदि फीस जमा नहीं की है, तो कृपया स्पष्ट बताएं कि आप किस तारीख तक भुगतान करेंगे।
+
+हमारे लिए बार-बार रिमाइंडर भेजने के बजाय आपकी ओर से एक स्पष्ट जवाब मिलना अधिक महत्वपूर्ण है।
+
+कृपया इस संदेश को गंभीरता से लेते हुए आज ही अपनी स्थिति स्पष्ट करें, ताकि हम अपने रिकॉर्ड और आपकी सदस्यता को व्यवस्थित रख सकें।
+
+हम *Wisdom Library* से आपके जुड़ाव को महत्व देते हैं और आपसे समय पर फीस भुगतान की अपेक्षा रखते हैं।
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+Regards,
+*Management Team*
+*WISDOM LIBRARY* 📚`;
+
+
+} else if (dueDays > 10) {
+
+    // FIRM PROFESSIONAL REMINDER
+    message = `📢 *Fees Overdue Notice — Wisdom Library*
+
+प्रिय ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से बकाया है। भुगतान में अब *${dueDays} दिन* की देरी हो चुकी है।
+
+कृपया बताएं कि फीस भुगतान में देरी का कोई विशेष कारण है या नहीं।
+
+आपसे अनुरोध है कि कृपया आज ही फीस जमा करें अथवा भुगतान की निश्चित तारीख हमें बताएं।
+
+समय पर फीस भुगतान से लाइब्रेरी की व्यवस्थाओं को सुचारू रूप से संचालित करने में सहायता मिलती है।
+
+कृपया इस संदेश का जवाब अवश्य दें।
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+Regards,
+*Management Team*
+*WISDOM LIBRARY* 📚`;
+
+
+} else if (dueDays > 7) {
+
+    // PROFESSIONAL & CONCERNED REMINDER
+    message = `📚 *Fees Payment Reminder — Wisdom Library*
+
+प्रिय ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से लंबित है और लगभग *${dueDays} दिन* हो चुके हैं।
+
+हम समझते हैं कि कभी-कभी व्यस्तता या अन्य कारणों से भुगतान में देरी हो सकती है।
+
+कृपया हमें बताएं कि आप फीस कब तक जमा कर पाएंगे, ताकि हम अपने रिकॉर्ड को अपडेट रख सकें।
+
+आपके सहयोग की अपेक्षा है।
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+धन्यवाद,
+*Management Team*
+*WISDOM LIBRARY* 📚`;
+
+
+} else if (dueDays > 5) {
+
+    // POLITE PROFESSIONAL REMINDER
+    message = `📚 *Fees Reminder — Wisdom Library*
+
+Dear ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से लंबित है। भुगतान में लगभग *${dueDays} दिन* हो चुके हैं।
+
+आपसे विनम्र अनुरोध है कि कृपया अपनी सुविधा अनुसार जल्द से जल्द फीस जमा कर दें।
+
+यदि आपने पहले ही भुगतान कर दिया है, तो कृपया इस संदेश को नजरअंदाज करें और पेमेंट की जानकारी साझा कर दें।
+
+आपके सहयोग के लिए धन्यवाद।
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+Regards,
+*Team Wisdom Library* 📚`;
+
+
+} else if (dueDays > 3) {
+
+    // GENTLE PROFESSIONAL REMINDER
+    message = `📚 *Gentle Fees Reminder — Wisdom Library*
+
+Hello ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* को देय थी। अब लगभग *${dueDays} दिन* हो चुके हैं।
+
+आपसे अनुरोध है कि कृपया जल्द से जल्द फीस का भुगतान कर दें, ताकि आपका अकाउंट रिकॉर्ड अपडेट रखा जा सके।
+
+यदि भुगतान कर चुके हैं, तो कृपया इसकी जानकारी साझा करें।
+
+आपके सहयोग के लिए धन्यवाद। 🙏
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+Regards,
+*Team Wisdom Library* 📚`;
+
+
+} else {
+
+    // FRIENDLY INITIAL REMINDER
+    message = `📚 *Fees Payment Reminder — Wisdom Library*
+
+Hello ${name} 👋
+
+यह आपकी लाइब्रेरी फीस के संबंध में एक विनम्र रिमाइंडर है।
+
+आपकी फीस *${formattedDueDate}* को देय थी। अब *${dueDays} दिन* हो चुके हैं।
+
+कृपया अपनी सुविधा अनुसार फीस जमा कर दें।
+
+यदि आपने भुगतान कर दिया है, तो कृपया इस संदेश को नजरअंदाज करें।
+
+*Thank you for being a valued member of Wisdom Library.*
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+Regards,
+*Team Wisdom Library* 📚`;
+
+}
   const url = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? `sms:${clean}&body=${encodeURIComponent(message)}`
     : `sms:${clean}?body=${encodeURIComponent(message)}`;
@@ -843,13 +977,157 @@ function openWhatsApp(number, name, dueDateStr) {
   const days = -dayDifference(dueDateStr);
   const date = formatDate(dueDateStr);
   let message;
-  if (days > 11) {
-    message = `📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
-  } else if (days > 5) {
-    message = `📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  } else {
-    message = `🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  }
+
+if (dueDays > 11) {
+
+    // 12+ DAYS — STRICT & FINAL REMINDER
+    message = `📢 *IMPORTANT FEES NOTICE — WISDOM LIBRARY*
+
+प्रिय ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से बकाया है। भुगतान में अब *${dueDays} दिन* की देरी हो चुकी है।
+
+आपको नियमित रूप से फीस संबंधी रिमाइंडर भेजे जा रहे हैं, लेकिन अभी तक आपकी ओर से कोई जवाब प्राप्त नहीं हुआ है।
+
+कृपया आज ही अपनी स्थिति स्पष्ट करें:
+
+✅ यदि आपने भुगतान कर दिया है, तो कृपया पेमेंट का स्क्रीनशॉट साझा करें।
+
+📅 यदि भुगतान बाकी है, तो कृपया भुगतान की निश्चित तारीख बताएं।
+
+🔄 यदि आप अपनी सदस्यता जारी नहीं रखना चाहते हैं, तो कृपया इसकी भी पुष्टि करें, ताकि हम सीट की उपलब्धता के संबंध में उचित निर्णय ले सकें।
+
+बार-बार रिमाइंडर भेजने के बजाय हम आपसे एक स्पष्ट जवाब की अपेक्षा रखते हैं।
+
+कृपया फीस भुगतान को अपनी जिम्मेदारी समझते हुए समय पर पूरा करें।
+
+We value your association with *Wisdom Library* and appreciate your cooperation.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Regards,_
+*Management Team*
+*WISDOM LIBRARY* 📚`;
+
+
+} else if (dueDays > 10) {
+
+    // 11 DAYS — STRICT PROFESSIONAL REMINDER
+    message = `📢 *FEES OVERDUE NOTICE — WISDOM LIBRARY*
+
+Dear ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से बकाया है। अब भुगतान में *${dueDays} दिन* की देरी हो चुकी है।
+
+आपसे अनुरोध है कि कृपया आज ही निम्न में से किसी एक बात की पुष्टि करें:
+
+1. यदि आप सदस्यता जारी रखना चाहते हैं, तो कृपया फीस जमा करें और भुगतान की जानकारी साझा करें।
+2. यदि अभी भुगतान संभव नहीं है, तो भुगतान की निश्चित तारीख बताएं।
+3. यदि आप सदस्यता जारी नहीं रखना चाहते हैं, तो कृपया हमें सूचित करें।
+
+आपकी ओर से समय पर जवाब मिलना आवश्यक है, ताकि हम लाइब्रेरी की सीट व्यवस्था को व्यवस्थित रख सकें।
+
+We appreciate your cooperation and look forward to your confirmation.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Regards,_
+*Management Team*
+*WISDOM LIBRARY* 📚`;
+
+
+} else if (dueDays > 7) {
+
+    // 8–10 DAYS — PROFESSIONAL REMINDER
+    message = `📢 *FEES PAYMENT REMINDER — WISDOM LIBRARY*
+
+Dear ${name},
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* से लंबित है। अब *${dueDays} दिन* हो चुके हैं।
+
+यदि किसी विशेष कारण से भुगतान में देरी हो रही है, तो कृपया हमें सूचित करें।
+
+आपसे अनुरोध है कि जल्द से जल्द फीस जमा करें अथवा भुगतान की संभावित तारीख की पुष्टि करें।
+
+Your timely response and cooperation will help us maintain accurate membership records and ensure smooth library operations.
+
+Thank you for your understanding.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Regards,_
+*Team Wisdom Library* 📚`;
+
+
+} else if (dueDays > 5) {
+
+    // 6–7 DAYS — POLITE & PROFESSIONAL REMINDER
+    message = `📚 *FEES REMINDER — WISDOM LIBRARY*
+
+Dear ${name},
+
+यह आपकी लाइब्रेरी फीस के संबंध में एक विनम्र रिमाइंडर है।
+
+आपकी फीस *${formattedDueDate}* से लंबित है और अब *${dueDays} दिन* हो चुके हैं।
+
+कृपया अपनी सुविधा अनुसार जल्द से जल्द भुगतान कर दें।
+
+यदि आपने पहले ही भुगतान कर दिया है, तो कृपया पेमेंट की जानकारी साझा करें, ताकि हम अपना रिकॉर्ड अपडेट कर सकें।
+
+Thank you for being a valued member of *Wisdom Library*.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Warm regards,_
+*Team Wisdom Library* 📚`;
+
+
+} else if (dueDays > 3) {
+
+    // 4–5 DAYS — GENTLE PROFESSIONAL REMINDER
+    message = `📚 *GENTLE FEES REMINDER — WISDOM LIBRARY*
+
+Hello ${name},
+
+आशा है आप अच्छे होंगे।
+
+आपकी लाइब्रेरी फीस *${formattedDueDate}* को देय थी। अब *${dueDays} दिन* हो चुके हैं।
+
+आपसे विनम्र अनुरोध है कि कृपया जल्द से जल्द फीस जमा कर दें।
+
+यदि भुगतान में किसी प्रकार की समस्या है, तो कृपया हमें सूचित करें।
+
+Your cooperation is highly appreciated.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Regards,_
+*Team Wisdom Library* 📚`;
+
+
+} else {
+
+    // 1–3 DAYS — VERY SOFT PROFESSIONAL REMINDER
+    message = `📚 *PAYMENT REMINDER — WISDOM LIBRARY*
+
+Hello ${name},
+
+यह आपकी लाइब्रेरी फीस के संबंध में एक छोटा-सा रिमाइंडर है।
+
+आपकी फीस *${formattedDueDate}* को देय थी। अब *${dueDays} ${dueDays === 1 ? 'day' : 'days'}* हो चुके हैं।
+
+कृपया अपनी सुविधा अनुसार फीस का भुगतान कर दें।
+
+यदि आपने पहले ही भुगतान कर दिया है, तो कृपया इस संदेश को नजरअंदाज करें।
+
+Thank you for your cooperation and for being a valued member of *Wisdom Library*.
+
+☎️ *Call / WhatsApp:* +91-9425373085
+
+_Warm regards,_
+*Team Wisdom Library* 📚`;
+
+}
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
 }
 /* ---------------- SEARCH ---------------- */
