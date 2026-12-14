@@ -798,60 +798,250 @@ function updateContactLinks() {
   if ($('callBtn')) $('callBtn').href = number ? `tel:${number}` : 'tel:';
 }
 
+
+
 /* ---------------- SMS / WHATSAPP ---------------- */
 
+// COMMON MESSAGE GENERATOR
+
+function generateFeeMessage(name, date, days) {
+
+  let message;
+
+  if (days > 11) {
+
+    message = `📢 *IMPORTANT FEES REMINDER*
+*WISDOM LIBRARY* 📚
+
+Dear ${name},
+
+Your library membership fee has been pending since *${date}*, and it is now *${days} days overdue*.
+
+We understand that you may have a busy schedule, but timely fee payment is important to ensure the smooth continuation of your library membership and services.
+
+🙏 We sincerely request you to clear your pending fee today.
+
+If you have already made the payment, kindly share the payment screenshot with us. 📸
+
+If you are unable to pay today, please let us know the exact date by which you will be able to complete the payment.
+
+Your cooperation and commitment mean a lot to us. We truly value your association with Wisdom Library and look forward to your continued support.
+
+☎️ Call / WhatsApp: +91-9425373085
+
+Kind Regards,
+*Team Wisdom Library* 📚
+*Your Learning Space, Your Success*`;
+
+  } else if (days > 10) {
+
+    message = `📚 *FEES PAYMENT REQUEST*
+*WISDOM LIBRARY*
+
+Dear ${name},
+
+This is a gentle follow-up regarding your library membership fee, which has been pending since *${date}*.
+
+It has now been *${days} days* since the due date.
+
+We kindly request you to clear your pending fee at the earliest.
+
+If there is any reason for the delay, please let us know when we can expect the payment.
+
+If you have already paid, kindly share the payment screenshot so that we can update our records. 📸
+
+We value your association with Wisdom Library and would love to continue serving you without any interruption.
+
+Thank you for your understanding and cooperation. 🙏
+
+☎️ +91-9425373085
+
+Warm Regards,
+*Team Wisdom Library* 📚`;
+
+  } else if (days > 7) {
+
+    message = `⏰ *PAYMENT FOLLOW-UP*
+*WISDOM LIBRARY* 📚
+
+Dear ${name},
+
+We hope you are doing well.
+
+This is a reminder that your library membership fee has been pending since *${date}*, with a delay of *${days} days*.
+
+We understand that occasional delays can happen due to personal or professional commitments.
+
+However, we kindly request you to complete the payment at the earliest or inform us of your expected payment date.
+
+Timely payment helps us maintain uninterrupted library services and a smooth membership experience for everyone.
+
+Your cooperation is highly appreciated. 😊
+
+Thank you!
+
+☎️ Call / WhatsApp: +91-9425373085
+
+*Team Wisdom Library* 📚`;
+
+  } else if (days > 5) {
+
+    message = `🌸 *FRIENDLY PAYMENT REMINDER*
+*WISDOM LIBRARY* 📚
+
+Hello ${name},
+
+We hope you are doing well!
+
+Just a friendly reminder that your library membership fee has been pending since *${date}*. It has now been *${days} days*.
+
+We kindly request you to clear your pending fee at your earliest convenience so that your membership can continue smoothly.
+
+If you have already made the payment, please let us know.
+
+Your timely cooperation and continued trust are truly valuable to us.
+
+Thank you for being a part of Wisdom Library! 😊🙏
+
+*Team Wisdom Library* 📚`;
+
+  } else if (days >= 0) {
+
+    message = `🌼 *A SMALL REMINDER*
+*WISDOM LIBRARY* 📚
+
+Hello ${name},
+
+Just a quick and friendly reminder!
+
+Your library membership fee was due on *${date}*.
+
+We kindly request you to complete the payment at your earliest convenience so that we can keep your membership records up to date.
+
+If you have already made the payment, please ignore this message.
+
+Thank you for being a valued member of Wisdom Library! 🙏
+
+*Team Wisdom Library* 📚`;
+
+  } else if (days === -1) {
+
+    message = `🌸 *UPCOMING FEES REMINDER*
+*WISDOM LIBRARY* 📚
+
+Dear ${name},
+
+This is a friendly reminder that your library membership fee is due tomorrow, *${date}*.
+
+We kindly request you to make the payment on time so that your membership continues smoothly without any interruption.
+
+Thank you for your cooperation and continued support! 🙏
+
+*Team Wisdom Library* 📚`;
+
+  } else {
+
+    message = `📚 *WISDOM LIBRARY*
+*MEMBERSHIP FEE REMINDER*
+
+Dear ${name},
+
+This is a gentle reminder that your next library membership fee is due on *${date}*.
+
+We kindly request you to make the payment by the scheduled date.
+
+Thank you for being a valued member of Wisdom Library.
+
+We appreciate your trust and cooperation! 🙏
+
+*Team Wisdom Library* 📚`;
+
+  }
+
+  return message;
+}
+
+
+// SMS FUNCTION
+
 function openSMS(number, name, dueDateStr) {
+
   if (!/Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)) {
     alert('SMS feature is only available on mobile devices.');
     return;
   }
+
   const clean = cleanPhone(number);
+
   const due = dateOnly(dueDateStr);
+
   if (!due) {
     alert('Please enter a valid due date.');
     return;
   }
+
   const days = -dayDifference(dueDateStr);
+
   const date = formatDate(dueDateStr);
-  let message;
-  if (days > 11) {
-    message = `Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
-  } else if (days > 5) {
-    message = `Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  } else {
-    message = `Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
-  }
+
+  const message = generateFeeMessage(name, date, days);
+
   const url = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? `sms:${clean}&body=${encodeURIComponent(message)}`
     : `sms:${clean}?body=${encodeURIComponent(message)}`;
+
   window.location.href = url;
 }
 
+
+// PHONE NUMBER CLEANER
+
 function cleanPhone(number) {
+
   let n = String(number || '').replace(/\D/g, '');
-  if (n.length === 10) n = '91' + n;
+
+  if (n.startsWith('0') && n.length === 11) {
+    n = n.substring(1);
+  }
+
+  if (n.length === 10) {
+    n = '91' + n;
+  }
+
   return n;
 }
 
+
+// WHATSAPP FUNCTION
+
 function openWhatsApp(number, name, dueDateStr) {
+
   const clean = cleanPhone(number);
+
+  if (!clean || clean.length < 12) {
+    alert('Please enter a valid mobile number.');
+    return;
+  }
+
   const due = dateOnly(dueDateStr);
+
   if (!due) {
     alert('Invalid due date provided.');
     return;
   }
+
   const days = -dayDifference(dueDateStr);
+
   const date = formatDate(dueDateStr);
-  let message;
-  if (days > 11) {
-    message = `📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
-  } else if (days > 5) {
-    message = `📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  } else {
-    message = `🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
-  }
-  window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
+
+  const message = generateFeeMessage(name, date, days);
+
+  const url =
+    `https://wa.me/${clean}?text=${encodeURIComponent(message)}`;
+
+  window.open(url, '_blank');
 }
+
 /* ---------------- SEARCH ---------------- */
 
 
