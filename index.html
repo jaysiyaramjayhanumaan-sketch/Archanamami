@@ -54,13 +54,16 @@
 <aside class="sidebar" id="sidebar">
 <div class="brand">
 <div class="brand-mark small">W</div>
-<div><strong>WISDOM</strong><span>LIBRARY</span></div>
+<div>
+  <strong id="sidebarLibraryName">WISDOM LIBRARY</strong>
+  <span id="sidebarLibraryTagline">LIBRARY</span>
+</div>
 </div>
 <div class="sidebar-caption">WORKSPACE</div>
 <nav class="side-nav"><a class="nav-link active" data-page="page-dashboard" href="#"><span>⌂</span> Dashboard</a><a class="nav-link" data-page="page-seat-management" href="#"><span>▦</span> Seat Management</a><a class="nav-link" data-page="page-fee-alerts" href="#"><span>♧</span> Fee Alerts</a><a class="nav-link" data-page="page-reports" href="#"><span>▤</span> Reports</a><a class="nav-link" data-page="page-backup-storage" href="#"><span>⇧</span> Backup &amp; Storage</a><a class="nav-link payment-manager-btn" href="https://jaysiyaramjayhanumaan-sketch.github.io/mami007/" rel="noopener" target="_blank"><span>₹</span> Student Payment Manager</a></nav>
 <div class="sidebar-bottom">
 <div class="sidebar-note"><span class="online-dot"></span><div><b>System Online</b><small>Local data storage</small></div></div>
-<div class="sidebar-footer">THE SELF STUDY POINT</div>
+<div class="sidebar-footer" id="sidebarFooterTagline">THE SELF STUDY POINT</div>
 </div>
 </aside>
 <main class="main-content">
@@ -70,7 +73,7 @@
 <div class="topbar-right"><span class="today-label" id="todayLabel"></span><div class="avatar">WL</div><button id="licenseLogoutBtn" type="button">Logout</button></div>
 </header><section class="page-wrap app-page active" id="page-dashboard">
 <div class="welcome-row">
-<div><div class="eyebrow">LIBRARY MANAGEMENT</div><h1>Welcome to Wisdom Library</h1><p>Manage your seats, students and fee records in one place.</p></div>
+<div><div class="eyebrow">LIBRARY MANAGEMENT</div><h1>Welcome to <span id="welcomeLibraryName">Wisdom Library</span></h1><p>Manage your seats, students and fee records in one place.</p></div>
 <div class="welcome-chip"><span class="online-dot"></span> Management Panel</div>
 </div>
 <section aria-label="Library statistics" class="stats-grid">
@@ -116,7 +119,7 @@
 <button class="action-tile" id="showFilledQuickBtn"><span class="tile-icon green">✓</span><span><b>Show Filled Seats</b><small>View occupied seats only</small></span></button>
 <button class="action-tile" id="showEmptyQuickBtn"><span class="tile-icon orange">＋</span><span><b>Show Empty Seats</b><small>View available seats only</small></span></button>
 </div>
-</section><footer class="app-footer"><span>© <span id="yearLabel"></span> Wisdom Library</span><span>THE SELF STUDY POINT · Secure local records</span></footer></section><section class="page-wrap app-page" id="page-seat-management"><div><div class="page-intro"><div class="eyebrow">STUDENT DIRECTORY</div><h1>Seat Management</h1><p>Manage all 56 seats, student details and admissions.</p></div><section class="panel seat-panel" id="seat-management">
+</section><footer class="app-footer"><span>© <span id="yearLabel"></span> <span id="footerLibraryName">Wisdom Library</span></span><span>THE SELF STUDY POINT · Secure local records</span></footer></section><section class="page-wrap app-page" id="page-seat-management"><div><div class="page-intro"><div class="eyebrow">STUDENT DIRECTORY</div><h1>Seat Management</h1><p>Manage all 56 seats, student details and admissions.</p></div><section class="panel seat-panel" id="seat-management">
 <div class="section-heading seat-heading"><div><span class="eyebrow">STUDENT DIRECTORY</span><h2>Seat Management</h2><p class="muted">Search students or switch between seat views.</p></div><div class="view-switch"><button class="view-btn active" id="showAllBtn">All Seats</button><button class="view-btn" id="showFilledBtn">Filled</button><button class="view-btn" id="showEmptyBtn">Empty</button></div></div>
 <div class="search-container" id="searchContainer">
 <div class="search-label">Find a student</div>
