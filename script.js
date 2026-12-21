@@ -1406,40 +1406,122 @@ function pdfFooter(doc, data) {
   doc.text(`${getCurrentLibraryName()}  •  Page ${data.pageNumber}`, w / 2, h - 5, { align: 'center' });
 }
 
+
 function downloadPDF() {
   const doc = getPdf();
   if (!doc) return;
-  const sorted = [...seats].sort((a, b) => a.seatNo - b.seatNo);
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
-  doc.text(`${getCurrentLibraryName()} - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
-  const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
+
+  doc.text(
+    `${getCurrentLibraryName()} - Seat Report`,
+    doc.internal.pageSize.getWidth() / 2,
+    15,
+    { align: 'center' }
+  );
+
+  // सभी सीटें क्रम से 1 से 56 तक
+  const rows = Array.from({ length: DEFAULT_SEAT_COUNT }, (_, index) => {
+    const seatNo = index + 1;
+    const s = seats.find(x => Number(x.seatNo) === seatNo);
+
+    // खाली सीट
+    if (!s || !isOccupied(s)) {
+      return [seatNo, 'Empty', '', '', '', '', '', '', ''];
+    }
+
+    // भरी हुई सीट की पूरी जानकारी
+    return [
+      seatNo,
+      s.name || '',
+      s.mobile || '',
+      formatDate(s.admissionDate),
+      s.months || '',
+      formatDate(s.dueDate),
+      s.fees || '',
+      s.outstanding || '',
+      s.remark || ''
+    ];
+  });
+
+  // Seat Report Table
   doc.autoTable({
     startY: 23,
-    head: [['Seat', 'Name', 'Mobile', 'Admission', 'Months', 'Due Date', 'Fees', 'Outstanding', 'Remark']],
+    head: [[
+      'Seat',
+      'Name',
+      'Mobile',
+      'Admission',
+      'Months',
+      'Due Date',
+      'Fees',
+      'Outstanding',
+      'Remark'
+    ]],
     body: rows,
     theme: 'grid',
-    styles: { fontSize: 8, halign: 'center' },
-    headStyles: { fillColor: [24, 92, 160], textColor: 255 },
-    alternateRowStyles: { fillColor: [242, 246, 252] },
-    columnStyles: { 1: { halign: 'left' } },
+    styles: {
+      fontSize: 8,
+      halign: 'center'
+    },
+    headStyles: {
+      fillColor: [24, 92, 160],
+      textColor: 255
+    },
+    alternateRowStyles: {
+      fillColor: [242, 246, 252]
+    },
+    columnStyles: {
+      1: { halign: 'left' }
+    },
     didParseCell: d => {
-      if (d.section === 'body' && (d.column.index === 7 || d.column.index === 8)) d.cell.styles.textColor = [210, 45, 65];
+      if (
+        d.section === 'body' &&
+        (d.column.index === 7 || d.column.index === 8)
+      ) {
+        d.cell.styles.textColor = [210, 45, 65];
+      }
     },
     didDrawPage: d => pdfFooter(doc, d)
   });
+
+  // Total calculation
   const filled = seats.filter(isOccupied);
-  const fees = filled.reduce((a, s) => a + (Number(s.fees) || 0), 0);
-  const outstanding = filled.reduce((a, s) => a + (Number(s.outstanding) || 0), 0);
+
+  const fees = filled.reduce(
+    (a, s) => a + (Number(s.fees) || 0),
+    0
+  );
+
+  const outstanding = filled.reduce(
+    (a, s) => a + (Number(s.outstanding) || 0),
+    0
+  );
+
+  // Summary
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 8,
-    body: [['Filled Seats', filled.length, 'Total Fees', `Rs. ${fees}`, 'Outstanding', `Rs. ${outstanding}`]],
+    body: [[
+      'Filled Seats',
+      filled.length,
+      'Total Fees',
+      `Rs. ${fees}`,
+      'Outstanding',
+      `Rs. ${outstanding}`
+    ]],
     theme: 'plain',
-    styles: { fontSize: 10, fontStyle: 'bold', halign: 'center' }
+    styles: {
+      fontSize: 10,
+      fontStyle: 'bold',
+      halign: 'center'
+    }
   });
+
   exportPdf(doc, 'wisdom-library-seat-report.pdf');
 }
+
 
 function downloadOverduePDF() {
   const doc = getPdf();
