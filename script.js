@@ -1413,7 +1413,7 @@ function downloadPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
-  doc.text(`$DIL0 - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' }); doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  doc.text(`${getCurrentLibraryName()} - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });h() / 2, 15, { align: 'center' });
   const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
   doc.autoTable({
     startY: 23,
@@ -1453,7 +1453,7 @@ function downloadOverduePDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(180, 35, 55);
- doc.text(`$DIL1 - Overdue Students Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+ doc.text(`${getCurrentLibraryName()} - Overdue Students Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = overdue.map(s => [s.seatNo, s.name, s.mobile || '', formatDate(s.dueDate), `${Math.abs(dayDifference(s.dueDate))} days`]);
   doc.autoTable({
     startY: 24,
@@ -1516,7 +1516,7 @@ async function downloadStudentPhotoListPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(25, 48, 85);
-  doc.text(`$DIL2 - Student Photo List`, doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
+  doc.text(`${getCurrentLibraryName()} - Student Photo List`, doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
   const body = students.map(s => ['', s.seatNo, s.name, s.mobile || '', formatDate(s.admissionDate), formatDate(s.dueDate)]);
   doc.autoTable({
     startY: 21,
@@ -1561,7 +1561,7 @@ async function downloadStudentPhotosPDF() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(25, 48, 85);
-    doc.text(`$DIL3 - Student Photo`, pageW / 2, 20, { align: 'center' });
+    doc.text(`${getCurrentLibraryName()} - Student Photo`, pageW / 2, 20, { align: 'center' });
     doc.addImage(item.photo, 'JPEG', (pageW - 90) / 2, 35, 90, 90, '', 'FAST');
     doc.setFontSize(13);
     doc.setTextColor(30, 40, 60);
