@@ -1413,7 +1413,7 @@ function downloadPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
-  doc.text(`${getCurrentLibraryName()} - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });h() / 2, 15, { align: 'center' });
+  doc.text(`${getCurrentLibraryName()} - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
   doc.autoTable({
     startY: 23,
