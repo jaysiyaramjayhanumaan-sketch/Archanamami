@@ -13,6 +13,419 @@ let currentFilter = 'all';
 let toastTimer = null;
 const $ = id => document.getElementById(id);
 
+
+/* ---------------- LIBRARY PROFILE SETUP ---------------- */
+
+window.WisdomBranding = window.WisdomBranding || null;
+
+
+/* ---------------- SAVE LIBRARY PROFILE ---------------- */
+
+async function saveLibraryProfile(libraryName, tagline, photo) {
+
+  const user = firebase.auth().currentUser;
+
+  if (!user) {
+    alert('कृपया पहले Login करें।');
+    return false;
+  }
+
+  libraryName = String(libraryName || '').trim();
+  tagline = String(tagline || '').trim();
+
+  if (!libraryName) {
+    alert('कृपया Library का नाम लिखें।');
+    return false;
+  }
+
+  try {
+
+    await firebase.firestore()
+      .collection('libraryProfiles')
+      .doc(user.uid)
+      .set({
+        libraryName: libraryName,
+        tagline: tagline,
+        photo: photo || '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+    window.WisdomBranding = {
+      uid: user.uid,
+      libraryName: libraryName,
+      tagline: tagline,
+      photo: photo || '',
+      isNew: false
+    };
+
+    return true;
+
+  } catch (error) {
+
+    console.error('Library Profile Save Error:', error);
+
+    alert('Library Profile सेव नहीं हो पाई। कृपया दोबारा प्रयास करें।');
+
+    return false;
+  }
+}
+
+
+/* ---------------- SHOW LIBRARY PROFILE SETUP ---------------- */
+
+function showLibraryProfileSetup() {
+
+  if (document.getElementById('libraryProfileModal')) return;
+
+  const modal = document.createElement('div');
+  modal.id = 'libraryProfileModal';
+
+  modal.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    background:rgba(5,12,30,.94);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  `;
+
+  modal.innerHTML = `
+    <div style="
+      width:100%;
+      max-width:430px;
+      background:#172440;
+      color:white;
+      padding:25px;
+      border-radius:18px;
+      box-shadow:0 15px 50px #0008;
+    ">
+
+      <h2 style="margin-top:0;">📚 Set Up Your Library</h2>
+
+      <p style="color:#cbd5e1;">
+        अपनी लाइब्रेरी का नाम और फोटो सेट करें।
+      </p>
+
+      <label>Library Name</label>
+      <input id="brandLibraryName"
+        type="text"
+        placeholder="Enter Library Name"
+        style="width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;">
+
+      <label>Tagline</label>
+      <input id="brandTagline"
+        type="text"
+        placeholder="Enter Tagline"
+        style="width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;">
+
+      <label>Library Photo</label>
+      <input id="brandPhotoFile"
+        type="file"
+        accept="image/*"
+        style="width:100%;margin:10px 0;">
+
+      <img id="brandPhotoPreview"
+        style="display:none;width:110px;height:110px;
+        object-fit:cover;border-radius:12px;margin:10px 0;">
+
+      <button id="saveBrandProfileBtn"
+        style="width:100%;padding:13px;background:#2563eb;
+        color:white;border:0;border-radius:10px;
+        font-weight:bold;cursor:pointer;">
+        Save Library Profile
+      </button>
+
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  let selectedPhoto = '';
+
+  const photoInput = document.getElementById('brandPhotoFile');
+  const preview = document.getElementById('brandPhotoPreview');
+
+  photoInput.addEventListener('change', function () {
+
+    const file = this.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('कृपया सही Image चुनें।');
+      this.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function (e) {
+
+      const img = new Image();
+
+      img.onload = function () {
+
+        const canvas = document.createElement('canvas');
+        const maxSize = 600;
+
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height && width > maxSize) {
+          height = Math.round(height * maxSize / width);
+          width = maxSize;
+        } else if (height > maxSize) {
+          width = Math.round(width * maxSize / height);
+          height = maxSize;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        selectedPhoto = canvas.toDataURL('image/jpeg', 0.65);
+
+        preview.src = selectedPhoto;
+        preview.style.display = 'block';
+      };
+
+      img.src = e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('saveBrandProfileBtn')
+    .addEventListener('click', async function () {
+
+      const name = document.getElementById('brandLibraryName').value;
+      const tagline = document.getElementById('brandTagline').value;
+
+      this.disabled = true;
+      this.textContent = 'Saving...';
+
+      const saved = await saveLibraryProfile(
+        name,
+        tagline,
+        selectedPhoto
+      );
+
+      if (saved) {
+        modal.remove();
+        applyLibraryBranding();
+        alert('Library Profile Successfully Saved!');
+      } else {
+        this.disabled = false;
+        this.textContent = 'Save Library Profile';
+      }
+    });
+}
+
+
+/* ---------------- APPLY LIBRARY BRANDING ---------------- */
+
+function applyLibraryBranding() {
+
+  const brand = window.WisdomBranding;
+
+  if (!brand) return;
+
+  if (brand.libraryName) {
+    document.title = brand.libraryName + ' | Management Dashboard';
+  }
+
+  const splashTitle = document.getElementById('splashText');
+
+  if (splashTitle && brand.libraryName) {
+    splashTitle.textContent = brand.libraryName;
+  }
+
+  const splashTagline = document.getElementById('splashSubText');
+
+  if (splashTagline && brand.tagline) {
+    splashTagline.textContent = brand.tagline;
+  }
+
+  const splashPhoto = document.getElementById('splashPhoto');
+
+  if (splashPhoto && brand.photo) {
+    splashPhoto.src = brand.photo;
+  }
+  // Sidebar Library Name
+  const sidebarName = document.getElementById('sidebarLibraryName');
+  if (sidebarName) {
+    sidebarName.textContent = brand.libraryName || 'Wisdom Library';
+  }
+
+  // Sidebar Tagline
+  const sidebarTagline = document.getElementById('sidebarLibraryTagline');
+  if (sidebarTagline) {
+    sidebarTagline.textContent = brand.tagline || 'LIBRARY';
+  }
+
+  // Welcome Heading
+  const welcomeName = document.getElementById('welcomeLibraryName');
+  if (welcomeName) {
+    welcomeName.textContent = brand.libraryName || 'Wisdom Library';
+  }
+
+  // Footer Library Name
+  const footerName = document.getElementById('footerLibraryName');
+  if (footerName) {
+    footerName.textContent = brand.libraryName || 'Wisdom Library';
+  }
+
+  // Sidebar Footer Tagline
+  const footerTagline = document.getElementById('sidebarFooterTagline');
+  if (footerTagline) {
+    footerTagline.textContent = brand.tagline || '';
+  }
+}
+
+
+/* ---------------- SAVE LIBRARY PROFILE ---------------- */
+
+window.WisdomBranding = window.WisdomBranding || null;
+
+async function saveLibraryProfile(libraryName, tagline, photo) {
+
+  const user = firebase.auth().currentUser;
+
+  if (!user) {
+    alert('कृपया पहले Login करें।');
+    return false;
+  }
+
+  libraryName = String(libraryName || '').trim();
+  tagline = String(tagline || '').trim();
+
+  if (!libraryName) {
+    alert('कृपया Library का नाम लिखें।');
+    return false;
+  }
+
+  try {
+
+    await firebase.firestore()
+      .collection('libraryProfiles')
+      .doc(user.uid)
+      .set({
+        libraryName: libraryName,
+        tagline: tagline,
+        photo: photo || '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+    window.WisdomBranding = {
+      uid: user.uid,
+      libraryName: libraryName,
+      tagline: tagline,
+      photo: photo || '',
+      isNew: false
+    };
+
+    return true;
+
+  } catch (error) {
+
+    console.error('Library Profile Save Error:', error);
+
+    alert('Library Profile सेव नहीं हो पाई। कृपया दोबारा प्रयास करें।');
+
+    return false;
+  }
+}
+
+/* ---------------- APPLY LIBRARY BRANDING ---------------- */
+
+function applyLibraryBranding() {
+
+  const brand = window.WisdomBranding;
+
+  if (!brand) return;
+
+  // Browser Tab Title
+  if (brand.libraryName) {
+    document.title = brand.libraryName + ' | Management Dashboard';
+  }
+
+  // Splash Screen Name
+  const splashTitle = document.getElementById('splashText');
+  if (splashTitle && brand.libraryName) {
+    splashTitle.textContent = brand.libraryName;
+  }
+
+  // Splash Screen Tagline
+  const splashTagline = document.getElementById('splashSubText');
+  if (splashTagline && brand.tagline) {
+    splashTagline.textContent = brand.tagline;
+  }
+
+  // Splash Screen Photo
+  const splashPhoto = document.getElementById('splashPhoto');
+
+  if (splashPhoto && brand.photo) {
+    splashPhoto.src = brand.photo;
+  }
+}
+
+
+
+
+
+/* ---------------- LIBRARY BRANDING PROFILE ---------------- */
+
+window.WisdomBranding = window.WisdomBranding || null;
+
+// Library Profile Firebase में Save करें
+async function saveLibraryProfile(libraryName, tagline, photo) {
+  const user = firebase.auth().currentUser;
+
+  if (!user) {
+    alert('कृपया पहले Login करें।');
+    return false;
+  }
+
+  libraryName = String(libraryName || '').trim();
+  tagline = String(tagline || '').trim();
+
+  if (!libraryName) {
+    alert('कृपया Library Name लिखें।');
+    return false;
+  }
+
+  try {
+    await firebase.firestore()
+      .collection('libraryProfiles')
+      .doc(user.uid)
+      .set({
+        libraryName: libraryName,
+        tagline: tagline,
+        photo: photo || '',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+
+    window.WisdomBranding = {
+      uid: user.uid,
+      libraryName: libraryName,
+      tagline: tagline,
+      photo: photo || '',
+      isNew: false
+    };
+
+    return true;
+
+  } catch (error) {
+    console.error('Library Profile Save Error:', error);
+    alert('Profile Save नहीं हुई। कृपया दोबारा प्रयास करें।');
+    return false;
+  }
+}
+
+
 /* ---------------- SEAT DATA ---------------- */
 
 function emptySeat(seatNo) {
@@ -798,250 +1211,60 @@ function updateContactLinks() {
   if ($('callBtn')) $('callBtn').href = number ? `tel:${number}` : 'tel:';
 }
 
-
-
 /* ---------------- SMS / WHATSAPP ---------------- */
 
-// COMMON MESSAGE GENERATOR
-
-function generateFeeMessage(name, date, days) {
-
-  let message;
-
-  if (days > 11) {
-
-    message = `📢 *IMPORTANT FEES REMINDER*
-*WISDOM LIBRARY* 📚
-
-Dear ${name},
-
-Your library membership fee has been pending since *${date}*, and it is now *${days} days overdue*.
-
-We understand that you may have a busy schedule, but timely fee payment is important to ensure the smooth continuation of your library membership and services.
-
-🙏 We sincerely request you to clear your pending fee today.
-
-If you have already made the payment, kindly share the payment screenshot with us. 📸
-
-If you are unable to pay today, please let us know the exact date by which you will be able to complete the payment.
-
-Your cooperation and commitment mean a lot to us. We truly value your association with Wisdom Library and look forward to your continued support.
-
-☎️ Call / WhatsApp: +91-9425373085
-
-Kind Regards,
-*Team Wisdom Library* 📚
-*Your Learning Space, Your Success*`;
-
-  } else if (days > 10) {
-
-    message = `📚 *FEES PAYMENT REQUEST*
-*WISDOM LIBRARY*
-
-Dear ${name},
-
-This is a gentle follow-up regarding your library membership fee, which has been pending since *${date}*.
-
-It has now been *${days} days* since the due date.
-
-We kindly request you to clear your pending fee at the earliest.
-
-If there is any reason for the delay, please let us know when we can expect the payment.
-
-If you have already paid, kindly share the payment screenshot so that we can update our records. 📸
-
-We value your association with Wisdom Library and would love to continue serving you without any interruption.
-
-Thank you for your understanding and cooperation. 🙏
-
-☎️ +91-9425373085
-
-Warm Regards,
-*Team Wisdom Library* 📚`;
-
-  } else if (days > 7) {
-
-    message = `⏰ *PAYMENT FOLLOW-UP*
-*WISDOM LIBRARY* 📚
-
-Dear ${name},
-
-We hope you are doing well.
-
-This is a reminder that your library membership fee has been pending since *${date}*, with a delay of *${days} days*.
-
-We understand that occasional delays can happen due to personal or professional commitments.
-
-However, we kindly request you to complete the payment at the earliest or inform us of your expected payment date.
-
-Timely payment helps us maintain uninterrupted library services and a smooth membership experience for everyone.
-
-Your cooperation is highly appreciated. 😊
-
-Thank you!
-
-☎️ Call / WhatsApp: +91-9425373085
-
-*Team Wisdom Library* 📚`;
-
-  } else if (days > 5) {
-
-    message = `🌸 *FRIENDLY PAYMENT REMINDER*
-*WISDOM LIBRARY* 📚
-
-Hello ${name},
-
-We hope you are doing well!
-
-Just a friendly reminder that your library membership fee has been pending since *${date}*. It has now been *${days} days*.
-
-We kindly request you to clear your pending fee at your earliest convenience so that your membership can continue smoothly.
-
-If you have already made the payment, please let us know.
-
-Your timely cooperation and continued trust are truly valuable to us.
-
-Thank you for being a part of Wisdom Library! 😊🙏
-
-*Team Wisdom Library* 📚`;
-
-  } else if (days >= 0) {
-
-    message = `🌼 *A SMALL REMINDER*
-*WISDOM LIBRARY* 📚
-
-Hello ${name},
-
-Just a quick and friendly reminder!
-
-Your library membership fee was due on *${date}*.
-
-We kindly request you to complete the payment at your earliest convenience so that we can keep your membership records up to date.
-
-If you have already made the payment, please ignore this message.
-
-Thank you for being a valued member of Wisdom Library! 🙏
-
-*Team Wisdom Library* 📚`;
-
-  } else if (days === -1) {
-
-    message = `🌸 *UPCOMING FEES REMINDER*
-*WISDOM LIBRARY* 📚
-
-Dear ${name},
-
-This is a friendly reminder that your library membership fee is due tomorrow, *${date}*.
-
-We kindly request you to make the payment on time so that your membership continues smoothly without any interruption.
-
-Thank you for your cooperation and continued support! 🙏
-
-*Team Wisdom Library* 📚`;
-
-  } else {
-
-    message = `📚 *WISDOM LIBRARY*
-*MEMBERSHIP FEE REMINDER*
-
-Dear ${name},
-
-This is a gentle reminder that your next library membership fee is due on *${date}*.
-
-We kindly request you to make the payment by the scheduled date.
-
-Thank you for being a valued member of Wisdom Library.
-
-We appreciate your trust and cooperation! 🙏
-
-*Team Wisdom Library* 📚`;
-
-  }
-
-  return message;
-}
-
-
-// SMS FUNCTION
-
 function openSMS(number, name, dueDateStr) {
-
   if (!/Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)) {
     alert('SMS feature is only available on mobile devices.');
     return;
   }
-
   const clean = cleanPhone(number);
-
   const due = dateOnly(dueDateStr);
-
   if (!due) {
     alert('Please enter a valid due date.');
     return;
   }
-
   const days = -dayDifference(dueDateStr);
-
   const date = formatDate(dueDateStr);
-
-  const message = generateFeeMessage(name, date, days);
-
+  let message;
+  if (days > 11) {
+    message = `Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
+  } else if (days > 5) {
+    message = `Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+  } else {
+    message = `Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+  }
   const url = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? `sms:${clean}&body=${encodeURIComponent(message)}`
     : `sms:${clean}?body=${encodeURIComponent(message)}`;
-
   window.location.href = url;
 }
 
-
-// PHONE NUMBER CLEANER
-
 function cleanPhone(number) {
-
   let n = String(number || '').replace(/\D/g, '');
-
-  if (n.startsWith('0') && n.length === 11) {
-    n = n.substring(1);
-  }
-
-  if (n.length === 10) {
-    n = '91' + n;
-  }
-
+  if (n.length === 10) n = '91' + n;
   return n;
 }
 
-
-// WHATSAPP FUNCTION
-
 function openWhatsApp(number, name, dueDateStr) {
-
   const clean = cleanPhone(number);
-
-  if (!clean || clean.length < 12) {
-    alert('Please enter a valid mobile number.');
-    return;
-  }
-
   const due = dateOnly(dueDateStr);
-
   if (!due) {
     alert('Invalid due date provided.');
     return;
   }
-
   const days = -dayDifference(dueDateStr);
-
   const date = formatDate(dueDateStr);
-
-  const message = generateFeeMessage(name, date, days);
-
-  const url =
-    `https://wa.me/${clean}?text=${encodeURIComponent(message)}`;
-
-  window.open(url, '_blank');
+  let message;
+  if (days > 11) {
+    message = `📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
+  } else if (days > 5) {
+    message = `📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+  } else {
+    message = `🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+  }
+  window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
 }
-
 /* ---------------- SEARCH ---------------- */
 
 
@@ -1742,10 +1965,19 @@ function startApp() {
   if (gate) gate.style.display = 'none';
   if (app) app.style.display = 'block';
 
-  if (!wisdomAppInitialized) {
-    wisdomAppInitialized = true;
-    init();
+  
+if (!wisdomAppInitialized) {
+  wisdomAppInitialized = true;
+
+  init();
+
+  if (window.WisdomBranding?.isNew) {
+    showLibraryProfileSetup();
+  } else {
+    applyLibraryBranding();
   }
+}
+
 }
 
 window.startWisdomApp = startApp;
