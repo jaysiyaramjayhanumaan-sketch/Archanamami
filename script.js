@@ -213,11 +213,14 @@ function showLibraryProfileSetup() {
         selectedPhoto
       );
 
-      if (saved) {
-        modal.remove();
-        applyLibraryBranding();
-        alert('Library Profile Successfully Saved!');
-      } else {
+     if (saved) {
+  modal.remove();
+  applyLibraryBranding();
+  alert('Library Profile Successfully Saved!');
+
+  // Profile save होने के बाद Splash Screen शुरू करें
+  startApp();
+} else {
         this.disabled = false;
         this.textContent = 'Save Library Profile';
       }
@@ -1776,6 +1779,7 @@ function init() {
   showPage('page-dashboard');
 }
 
+
 /* ---------------- SPLASH + LICENSE STARTUP ---------------- */
 
 let wisdomSplashStarted = false;
@@ -1783,15 +1787,48 @@ let wisdomSplashFinished = false;
 let wisdomAppInitialized = false;
 
 function startApp() {
+
   const splash = $('splashScreen');
   const app = $('mainApp');
   const gate = $('licenseGate');
 
+  // पहले Firebase Login और License की जाँच
+  if (window.WisdomLicense && !window.WisdomLicense.authorized) {
+
+    if (app) app.style.display = 'none';
+    if (splash) splash.style.display = 'none';
+    if (gate) gate.style.display = 'flex';
+
+    return;
+  }
+
+  // नए ग्राहक को पहले अपनी Library Profile सेट करनी होगी
+  if (window.WisdomBranding?.isNew) {
+
+    if (app) app.style.display = 'none';
+    if (splash) splash.style.display = 'none';
+    if (gate) gate.style.display = 'none';
+
+    showLibraryProfileSetup();
+    return;
+  }
+
+  // Splash से पहले ग्राहक की Branding लागू करें
+  applyLibraryBranding();
+
+  if (gate) gate.style.display = 'none';
+  if (app) app.style.display = 'none';
+
+  // Splash Screen केवल एक बार शुरू होगी
   if (!wisdomSplashStarted) {
+
     wisdomSplashStarted = true;
+    if (splash) splash.classList.remove('hide');
+
     if (splash) splash.style.display = 'flex';
 
     const sound = $('splashSound');
+
     if (sound) {
       sound.volume = 0.25;
       const play = sound.play();
@@ -1799,52 +1836,64 @@ function startApp() {
     }
 
     setTimeout(() => {
+
       if (splash) {
         splash.classList.add('hide');
+
         setTimeout(() => {
+
           splash.style.display = 'none';
+
           wisdomSplashFinished = true;
           window.wisdomSplashFinished = true;
+
           startApp();
+
         }, 650);
+
       } else {
+
         wisdomSplashFinished = true;
         window.wisdomSplashFinished = true;
+
         startApp();
       }
+
     }, 2200);
+
     return;
   }
 
   if (!wisdomSplashFinished) return;
 
-  if (window.WisdomLicense && !window.WisdomLicense.authorized) {
-    if (app) app.style.display = 'none';
-    if (gate) gate.style.display = 'flex';
-    return;
-  }
-
-  if (gate) gate.style.display = 'none';
+  // Splash के बाद Dashboard शुरू करें
   if (app) app.style.display = 'block';
 
-  
-if (!wisdomAppInitialized) {
-  wisdomAppInitialized = true;
+  if (!wisdomAppInitialized) {
 
-  init();
+    wisdomAppInitialized = true;
 
-  if (window.WisdomBranding?.isNew) {
-    showLibraryProfileSetup();
-  } else {
+    init();
+
     applyLibraryBranding();
   }
 }
 
-}
-
 window.startWisdomApp = startApp;
 
-document.addEventListener('DOMContentLoaded', startApp);
+// पेज खुलने पर पहले Login Screen दिखाएँ, Splash नहीं
+document.addEventListener('DOMContentLoaded', function () {
+
+  const splash = $('splashScreen');
+  const app = $('mainApp');
+  const gate = $('licenseGate');
+
+  if (splash) splash.style.display = 'none';
+  if (app) app.style.display = 'none';
+  if (gate) gate.style.display = 'flex';
+
+});
+
 
 /* ---------------- GLOBAL FUNCTIONS USED BY HTML / ANDROID ---------------- */
 
