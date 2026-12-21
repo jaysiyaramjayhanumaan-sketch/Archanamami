@@ -1084,6 +1084,7 @@ function updateContactLinks() {
 /* ---------------- SMS / WHATSAPP ---------------- */
 
 function openSMS(number, name, dueDateStr) {
+const libraryName = getCurrentLibraryName();
   if (!/Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)) {
     alert('SMS feature is only available on mobile devices.');
     return;
@@ -1098,11 +1099,11 @@ function openSMS(number, name, dueDateStr) {
   const date = formatDate(dueDateStr);
   let message;
   if (days > 11) {
-    message = `Fees Reminder — Wisdom Library\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam Wisdom Library`;
+    message = `Fees Reminder — ${libraryName}\n\nप्रिय ${name}, आपकी लाइब्रेरी फीस ${date} से बकाया है (${days} दिन)। यदि भुगतान कर दिया है तो कृपया screenshot भेजें। अन्यथा बताएं कि किस तारीख को फीस जमा करेंगे।\n\nCall/WhatsApp: +91-9425373085\nTeam ${libraryName}`;
   } else if (days > 5) {
-    message = `Wisdom Library — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+    message = `${libraryName} — Fee Reminder\n\nHi ${name}, आपकी फीस ${date} से लंबित है (${days} दिन)। यदि payment कर दिया है तो इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\nCall: +91-9425373085\nTeam ${libraryName}`;
   } else {
-    message = `Wisdom Library — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam Wisdom Library`;
+    message = `${libraryName} — Gentle Fee Reminder\n\nHello ${name}, आपकी लाइब्रेरी फीस ${date} को due थी (${days} दिन पहले)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद।\n\nCall: +91-9425373085\nTeam ${libraryName}`;
   }
   const url = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? `sms:${clean}&body=${encodeURIComponent(message)}`
@@ -1117,6 +1118,7 @@ function cleanPhone(number) {
 }
 
 function openWhatsApp(number, name, dueDateStr) {
+const libraryName = getCurrentLibraryName();
   const clean = cleanPhone(number);
   const due = dateOnly(dueDateStr);
   if (!due) {
@@ -1127,11 +1129,11 @@ function openWhatsApp(number, name, dueDateStr) {
   const date = formatDate(dueDateStr);
   let message;
   if (days > 11) {
-    message = `📢 *Fees Reminder — Wisdom Library*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team Wisdom Library* 📚`;
+    message = `📢 *Fees Reminder — ${libraryName}*\n\nप्रिय ${name},\n\nआपकी लाइब्रेरी फीस *${date}* से बकाया है — यानी *${days} दिन* हो चुके हैं। यदि payment कर दी है तो कृपया screenshot भेजें। यदि नहीं, तो बताएं कि किस तारीख को fees जमा करेंगे।\n\n☎️ *Call/WhatsApp:* +91-9425373085\n\n*Team ${libraryName}* 📚`;
   } else if (days > 5) {
-    message = `📚 *Wisdom Library — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+    message = `📚 *${libraryName} — Fee Reminder*\n\nHi ${name} 👋\n\nआपकी लाइब्रेरी फीस *${date}* से लंबित है (*${days} दिन*)। यदि payment कर दिया है तो कृपया इस संदेश को नज़रअंदाज़ करें। किसी परेशानी की स्थिति में हमें बताएं।\n\n☎️ +91-9425373085\n*Team ${libraryName}*`;
   } else {
-    message = `🔔 *Wisdom Library — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team Wisdom Library*`;
+    message = `🔔 *${libraryName} — Gentle Reminder*\n\nHello ${name}, आपकी लाइब्रेरी फीस *${date}* को due थी (*${days} दिन पहले*)। कृपया बता दें कि payment कब तक कर पाएंगे। धन्यवाद 🙏\n\n☎️ +91-9425373085\n*Team ${libraryName}*`;
   }
   window.open(`https://wa.me/${clean}?text=${encodeURIComponent(message)}`, '_blank');
 }
@@ -1411,7 +1413,7 @@ function downloadPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
-  doc.text('`${getCurrentLibraryName()} - Seat Report`', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  doc.text(`$DIL0 - Seat Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' }); doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
   doc.autoTable({
     startY: 23,
@@ -1451,7 +1453,7 @@ function downloadOverduePDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(180, 35, 55);
-  doc.text('`${getCurrentLibraryName()} - Overdue Students Report`', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+ doc.text(`$DIL1 - Overdue Students Report`, doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = overdue.map(s => [s.seatNo, s.name, s.mobile || '', formatDate(s.dueDate), `${Math.abs(dayDifference(s.dueDate))} days`]);
   doc.autoTable({
     startY: 24,
@@ -1514,7 +1516,7 @@ async function downloadStudentPhotoListPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(25, 48, 85);
-  doc.text('`${getCurrentLibraryName()} - Student Photo List`', doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
+  doc.text(`$DIL2 - Student Photo List`, doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
   const body = students.map(s => ['', s.seatNo, s.name, s.mobile || '', formatDate(s.admissionDate), formatDate(s.dueDate)]);
   doc.autoTable({
     startY: 21,
@@ -1559,7 +1561,7 @@ async function downloadStudentPhotosPDF() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(25, 48, 85);
-    doc.text('`${getCurrentLibraryName()} - Student Photo`', pageW / 2, 20, { align: 'center' });
+    doc.text(`$DIL3 - Student Photo`, pageW / 2, 20, { align: 'center' });
     doc.addImage(item.photo, 'JPEG', (pageW - 90) / 2, 35, 90, 90, '', 'FAST');
     doc.setFontSize(13);
     doc.setTextColor(30, 40, 60);
