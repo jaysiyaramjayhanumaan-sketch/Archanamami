@@ -1407,10 +1407,12 @@ function pdfFooter(doc, data) {
 }
 
 
+
 function downloadPDF() {
   const doc = getPdf();
   if (!doc) return;
 
+  // PDF Heading
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
@@ -1422,17 +1424,17 @@ function downloadPDF() {
     { align: 'center' }
   );
 
-  // सभी सीटें क्रम से 1 से 56 तक
+  // सभी सीटें 1 से 56 तक क्रम से
   const rows = Array.from({ length: DEFAULT_SEAT_COUNT }, (_, index) => {
     const seatNo = index + 1;
     const s = seats.find(x => Number(x.seatNo) === seatNo);
 
     // खाली सीट
     if (!s || !isOccupied(s)) {
-      return [seatNo, 'Empty', '', '', '', '', '', '', ''];
+      return [seatNo, 'Empty', '', '', '', '', '', ''];
     }
 
-    // भरी हुई सीट की पूरी जानकारी
+    // भरी हुई सीट की जानकारी
     return [
       seatNo,
       s.name || '',
@@ -1440,7 +1442,6 @@ function downloadPDF() {
       formatDate(s.admissionDate),
       s.months || '',
       formatDate(s.dueDate),
-      s.fees || '',
       s.outstanding || '',
       s.remark || ''
     ];
@@ -1449,6 +1450,7 @@ function downloadPDF() {
   // Seat Report Table
   doc.autoTable({
     startY: 23,
+
     head: [[
       'Seat',
       'Name',
@@ -1456,62 +1458,59 @@ function downloadPDF() {
       'Admission',
       'Months',
       'Due Date',
-      'Fees',
       'Outstanding',
       'Remark'
     ]],
+
     body: rows,
+
     theme: 'grid',
+
     styles: {
       fontSize: 8,
-      halign: 'center'
+      halign: 'center',
+      overflow: 'linebreak'
     },
+
     headStyles: {
       fillColor: [24, 92, 160],
       textColor: 255
     },
+
     alternateRowStyles: {
       fillColor: [242, 246, 252]
     },
+
     columnStyles: {
-      1: { halign: 'left' }
+      1: { halign: 'left' },
+      7: { halign: 'left', cellWidth: 35 }
     },
+
     didParseCell: d => {
       if (
         d.section === 'body' &&
-        (d.column.index === 7 || d.column.index === 8)
+        (d.column.index === 6 || d.column.index === 7)
       ) {
         d.cell.styles.textColor = [210, 45, 65];
       }
     },
+
     didDrawPage: d => pdfFooter(doc, d)
   });
 
-  // Total calculation
+  // केवल Filled Seats का Total
   const filled = seats.filter(isOccupied);
 
-  const fees = filled.reduce(
-    (a, s) => a + (Number(s.fees) || 0),
-    0
-  );
-
-  const outstanding = filled.reduce(
-    (a, s) => a + (Number(s.outstanding) || 0),
-    0
-  );
-
-  // Summary
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 8,
+
     body: [[
       'Filled Seats',
-      filled.length,
-      'Total Fees',
-      `Rs. ${fees}`,
-      'Outstanding',
-      `Rs. ${outstanding}`
+      filled.length
     ]],
+
     theme: 'plain',
+
     styles: {
       fontSize: 10,
       fontStyle: 'bold',
@@ -1519,6 +1518,7 @@ function downloadPDF() {
     }
   });
 
+  // Download PDF
   exportPdf(doc, 'wisdom-library-seat-report.pdf');
 }
 
