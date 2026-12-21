@@ -127,11 +127,38 @@
     }
     handling = true;
     try {
-      await validateLicense(user);
-      window.WisdomLicense.authorized = true;
-      gate.style.display = 'none';
-      if (logoutButton) logoutButton.style.display = 'inline-block';
-      if (typeof window.startWisdomApp === 'function') window.startWisdomApp();
+      
+await validateLicense(user);
+
+// Login करने वाले ग्राहक की अपनी Library Profile लोड करें
+const profileRef = db.collection('libraryProfiles').doc(user.uid);
+const profileSnap = await profileRef.get();
+
+let profile = null;
+
+if (profileSnap.exists) {
+  profile = profileSnap.data();
+}
+
+window.WisdomBranding = {
+  uid: user.uid,
+  libraryName: profile?.libraryName || '',
+  tagline: profile?.tagline || '',
+  photo: profile?.photo || '',
+  isNew: !profileSnap.exists
+};
+
+window.WisdomLicense.authorized = true;
+gate.style.display = 'none';
+
+if (logoutButton) {
+  logoutButton.style.display = 'inline-block';
+}
+
+if (typeof window.startWisdomApp === 'function') {
+  window.startWisdomApp();
+}
+
     } catch (err) {
       if (logoutButton) logoutButton.style.display = 'inline-block';
       showGate(err.message || 'License verification failed.');
