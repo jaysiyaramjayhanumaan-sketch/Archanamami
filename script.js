@@ -12,6 +12,11 @@ let editIndex = null;
 let currentFilter = 'all';
 let toastTimer = null;
 const $ = id => document.getElementById(id);
+/* ---------------- DYNAMIC LIBRARY NAME ---------------- */
+
+function getCurrentLibraryName() {
+  return window.WisdomBranding?.libraryName || 'Wisdom Library';
+}
 
 
 /* ---------------- LIBRARY PROFILE SETUP ---------------- */
@@ -1396,7 +1401,7 @@ function pdfFooter(doc, data) {
   const h = doc.internal.pageSize.getHeight();
   doc.setFontSize(9);
   doc.setTextColor(100);
-  doc.text(`Wisdom Library  •  Page ${data.pageNumber}`, w / 2, h - 5, { align: 'center' });
+  doc.text(`${getCurrentLibraryName()}  •  Page ${data.pageNumber}`, w / 2, h - 5, { align: 'center' });
 }
 
 function downloadPDF() {
@@ -1406,7 +1411,7 @@ function downloadPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(25, 48, 85);
-  doc.text('Wisdom Library - Seat Report', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  doc.text('`${getCurrentLibraryName()} - Seat Report`', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = sorted.map(s => [s.seatNo, s.name || '', s.mobile || '', formatDate(s.admissionDate), s.months || '', formatDate(s.dueDate), s.fees || '', s.outstanding || '', s.remark || '']);
   doc.autoTable({
     startY: 23,
@@ -1446,7 +1451,7 @@ function downloadOverduePDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(180, 35, 55);
-  doc.text('Wisdom Library - Overdue Students Report', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+  doc.text('`${getCurrentLibraryName()} - Overdue Students Report`', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
   const rows = overdue.map(s => [s.seatNo, s.name, s.mobile || '', formatDate(s.dueDate), `${Math.abs(dayDifference(s.dueDate))} days`]);
   doc.autoTable({
     startY: 24,
@@ -1509,7 +1514,7 @@ async function downloadStudentPhotoListPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
   doc.setTextColor(25, 48, 85);
-  doc.text('Wisdom Library - Student Photo List', doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
+  doc.text('`${getCurrentLibraryName()} - Student Photo List`', doc.internal.pageSize.getWidth() / 2, 14, { align: 'center' });
   const body = students.map(s => ['', s.seatNo, s.name, s.mobile || '', formatDate(s.admissionDate), formatDate(s.dueDate)]);
   doc.autoTable({
     startY: 21,
@@ -1554,7 +1559,7 @@ async function downloadStudentPhotosPDF() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(25, 48, 85);
-    doc.text('Wisdom Library - Student Photo', pageW / 2, 20, { align: 'center' });
+    doc.text('`${getCurrentLibraryName()} - Student Photo`', pageW / 2, 20, { align: 'center' });
     doc.addImage(item.photo, 'JPEG', (pageW - 90) / 2, 35, 90, 90, '', 'FAST');
     doc.setFontSize(13);
     doc.setTextColor(30, 40, 60);
@@ -1565,7 +1570,7 @@ async function downloadStudentPhotosPDF() {
     if (s.mobile) doc.text(`Mobile: ${s.mobile}`, pageW / 2, 159, { align: 'center' });
     doc.setFontSize(9);
     doc.setTextColor(110);
-    doc.text(`Wisdom Library  •  Page ${i + 1} of ${usable.length}`, pageW / 2, pageH - 8, { align: 'center' });
+    doc.text(`${getCurrentLibraryName()}  •  Page ${i + 1} of ${usable.length}`, pageW / 2, pageH - 8, { align: 'center' });
   });
   exportPdf(doc, 'wisdom-library-student-photos.pdf');
 }
