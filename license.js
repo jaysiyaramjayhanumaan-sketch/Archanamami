@@ -34,13 +34,7 @@
 
   if (appShell) appShell.style.display = 'none';
 
-  // Splash चल रहा हो तो Login Screen को अभी न दिखाएँ
-  if (!window.wisdomSplashFinished) {
-    gate.style.display = 'none';
-    if (text) showMessage(text);
-    return;
-  }
-
+  // पुराना Splash बंद करके सीधे Login दिखाएँ
   if (splash) splash.style.display = 'none';
 
   gate.style.display = 'flex';
