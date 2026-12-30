@@ -2193,6 +2193,8 @@ function startApp() {
       console.error('Firebase data loading error:', error);
 
       wisdomAppInitialized = false;
+alert('Firebase Error Code: ' + (error.code || 'No Code') +
+      '\nDetails: ' + (error.message || error));
 
       alert(
   'Firebase Error:\n' +
