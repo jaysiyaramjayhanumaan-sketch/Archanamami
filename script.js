@@ -1960,6 +1960,8 @@ async function saveAdmissionToFirebase(record) {
 /* -------- TWO WAY FIREBASE SAVE -------- */
 
 let firebaseWriteQueue = Promise.resolve();
+let isApplyingFirebaseUpdate = false;
+
 
 function queueFirebaseSync(collectionName, records, getId) {
   if (
@@ -2050,7 +2052,9 @@ function startFirebaseRealtimeSync() {
         normalizeSeat(doc.data())
       );
 
-      seats = remoteSeats;
+
+      isApplyingFirebaseUpdate = true;
+seats = remoteSeats;
 
       while (seats.length < DEFAULT_SEAT_COUNT) {
         seats.push(emptySeat(seats.length + 1));
@@ -2064,6 +2068,7 @@ function startFirebaseRealtimeSync() {
       renderAlerts();
       refreshSearchResult();
       updateMonthlyDashboardStats();
+isApplyingFirebaseUpdate = false;
 
     }, error => {
       console.error('Seat Live Sync Error:', error);
@@ -2072,7 +2077,9 @@ function startFirebaseRealtimeSync() {
   // Admission History का Live Sync
   unsubscribeHistory = customerRef.collection('admissionHistory')
     .onSnapshot(snapshot => {
-      admissionHistory = snapshot.docs.map(doc => doc.data());
+      isApplyingFirebaseUpdate = true;
+admissionHistory = snapshot.docs.map(doc => doc.data());
+
 
       localStorage.setItem(
         'admissionHistory',
@@ -2081,6 +2088,7 @@ function startFirebaseRealtimeSync() {
 
       renderAdmissionHistory();
       updateMonthlyDashboardStats();
+isApplyingFirebaseUpdate = false;
 
     }, error => {
       console.error('Admission History Live Sync Error:', error);
