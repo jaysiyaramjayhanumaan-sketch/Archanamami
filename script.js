@@ -323,6 +323,142 @@ function normalizeSeat(s, i) {
     studentId: s?.studentId || ''
   };
 }
+/* -------- FIREBASE DATA DOWNLOAD -------- */
+
+async function downloadFirebaseData() {
+  const uid = window.firebaseAuth?.currentUser?.uid;
+
+  if (!uid || !window.firebaseDb) {
+    throw new Error('Firebase Login उपलब्ध नहीं है।');
+  }
+
+  const customerRef = window.firebaseDb
+    .collection('customerData')
+    .doc(uid);
+
+  const [seatSnapshot, historySnapshot] = await Promise.all([
+    customerRef.collection('seats').get(),
+    customerRef.collection('admissionHistory').get()
+  ]);
+
+  return {
+    seats: seatSnapshot.docs.map(doc => doc.data()),
+    admissionHistory: historySnapshot.docs.map(doc => doc.data())
+  };
+}
+async function checkFirebaseData() {
+  const remote = await downloadFirebaseData();
+
+  console.log('Firebase में सीटें:', remote.seats.length);
+  console.log('Firebase में Admission History:', remote.admissionHistory.length);
+
+  alert(
+    'Firebase में सीटें: ' + remote.seats.length +
+    '\nAdmission History: ' + remote.admissionHistory.length
+  );
+}
+async function prepareFirebaseData() {
+  const remote = await downloadFirebaseData();
+
+  // Firebase खाली है तो पहले मोबाइल का पुराना डेटा अपलोड करें।
+  if (
+    remote.seats.length === 0 &&
+    remote.admissionHistory.length === 0
+  ) {
+    const occupiedSeats = seats.filter(isOccupied).length;
+
+    // खाली कंप्यूटर से गलती से डेटा अपलोड न हो।
+    if (
+      seats.length !== DEFAULT_SEAT_COUNT ||
+      occupiedSeats === 0 ||
+      admissionHistory.length === 0
+    ) {
+      console.log('इस डिवाइस में अपलोड करने के लिए पूरा डेटा नहीं मिला।');
+      return false;
+    }
+
+    const confirmed = confirm(
+      'Firebase अभी खाली है।\n\n' +
+      'इस डिवाइस का ' + seats.length + ' सीटों का डेटा और ' +
+      admissionHistory.length + ' Admission History रिकॉर्ड Firebase में अपलोड करें?'
+    );
+
+    if (!confirmed) return false;
+
+    const customerRef = getCustomerDataRef();
+    const documents = [];
+
+    seats.forEach(seat => {
+      documents.push({
+        ref: customerRef.collection('seats').doc(String(seat.seatNo)),
+        data: seat
+      });
+    });
+
+    admissionHistory.forEach(record => {
+      if (!record.id) {
+        throw new Error('Admission History में एक रिकॉर्ड की ID नहीं मिली।');
+      }
+
+      documents.push({
+        ref: customerRef.collection('admissionHistory').doc(String(record.id)),
+        data: record
+      });
+    });
+
+    // 1 MiB Firestore सीमा से पहले बड़ी फाइल रोकें।
+    for (const item of documents) {
+      const size = new TextEncoder().encode(
+        JSON.stringify(item.data)
+      ).length;
+
+      if (size > 900 * 1024) {
+        throw new Error(
+          'एक रिकॉर्ड बहुत बड़ा है। Seat/Admission ID: ' +
+          item.ref.id + '. उसकी फोटो छोटी करनी होगी।'
+        );
+      }
+    }
+
+    // एक बार में अधिकतम 400 रिकॉर्ड अपलोड करें।
+    for (let i = 0; i < documents.length; i += 400) {
+      const batch = window.firebaseDb.batch();
+      documents.slice(i, i + 400).forEach(item => {
+        batch.set(item.ref, item.data);
+      });
+      await batch.commit();
+    }
+
+    alert('आपका पुराना डेटा Firebase में सफलतापूर्वक अपलोड हो गया।');
+
+    return true;
+  }
+
+  // आधा डेटा मिलने पर अपने आप बदलाव न करें।
+  if (
+    remote.seats.length === 0 ||
+    remote.admissionHistory.length === 0
+  ) {
+    throw new Error(
+      'Firebase में अधूरा डेटा मिला है। पहले डेटा की जाँच जरूरी है।'
+    );
+  }
+
+  if (remote.seats.length !== DEFAULT_SEAT_COUNT) {
+    throw new Error('Firebase में सीटों का रिकॉर्ड अधूरा है।');
+  }
+
+  seats = remote.seats.map(normalizeSeat);
+  admissionHistory = remote.admissionHistory;
+
+  localStorage.setItem('seats', JSON.stringify(seats));
+  localStorage.setItem(
+    'admissionHistory',
+    JSON.stringify(admissionHistory)
+  );
+
+  return true;
+}
 
 function loadSeats() {
   try {
@@ -343,7 +479,6 @@ function loadSeats() {
 function saveToStorage() {
   localStorage.setItem('seats', JSON.stringify(seats));
 }
-
 function createId(prefix = 'adm') {
   if (window.crypto?.randomUUID) return `${prefix}_${window.crypto.randomUUID()}`;
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
@@ -1786,6 +1921,55 @@ function setFilter(filter) {
   document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === filter));
   renderSeats(filter !== 'all', filter);
 }
+/* -------- FIREBASE SEAT SYNC -------- */
+
+function getCustomerUID() {
+  return window.firebaseAuth?.currentUser?.uid || '';
+}
+
+function getCustomerDataRef() {
+  const uid = getCustomerUID();
+
+  if (!uid || !window.firebaseDb) {
+    throw new Error('Firebase customer login नहीं मिला।');
+  }
+
+  return window.firebaseDb
+    .collection('customerData')
+    .doc(uid);
+}
+
+async function saveSeatToFirebase(seat) {
+  const ref = getCustomerDataRef();
+
+  await ref.collection('seats')
+    .doc(String(seat.seatNo))
+    .set(seat);
+}
+
+async function saveAdmissionToFirebase(record) {
+  const ref = getCustomerDataRef();
+
+  await ref.collection('admissionHistory')
+    .doc(String(record.id || record.studentId))
+    .set(record);
+}
+
+async function loadFirebaseSeats() {
+  const ref = getCustomerDataRef();
+
+  const snapshot = await ref.collection('seats').get();
+
+  return snapshot.docs.map(doc => doc.data());
+}
+
+async function loadFirebaseAdmissionHistory() {
+  const ref = getCustomerDataRef();
+
+  const snapshot = await ref.collection('admissionHistory').get();
+
+  return snapshot.docs.map(doc => doc.data());
+}
 
 function init() {
   createAdmissionHistoryUI();
@@ -1831,16 +2015,54 @@ function init() {
   $('editMonths').addEventListener('change', updateDueDate);
   $('editAdmissionDate').addEventListener('change', updateDueDate);
   $('editMobile').addEventListener('input', updateContactLinks);
-  $('editPhoto').addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      $('photoPreview').src = ev.target.result;
+ $('editPhoto').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    alert('कृपया सही फोटो चुनें।');
+    e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = ev => {
+    const img = new Image();
+
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxSize = 320;
+
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height && width > maxSize) {
+        height = Math.round(height * maxSize / width);
+        width = maxSize;
+      } else if (height > maxSize) {
+        width = Math.round(width * maxSize / height);
+        height = maxSize;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressedPhoto = canvas.toDataURL('image/jpeg', 0.5);
+
+      $('photoPreview').src = compressedPhoto;
       $('photoPlaceholder').style.display = 'none';
     };
-    reader.readAsDataURL(file);
-  });
+
+    img.onerror = () => alert('फोटो लोड नहीं हो सकी।');
+    img.src = ev.target.result;
+  };
+
+  reader.readAsDataURL(file);
+});
   $('removePhotoBtn').addEventListener('click', () => {
     $('photoPreview').src = '';
     $('photoPlaceholder').style.display = 'block';
@@ -1960,12 +2182,26 @@ function startApp() {
 
   if (!wisdomAppInitialized) {
 
-    wisdomAppInitialized = true;
+  wisdomAppInitialized = true;
 
-    init();
+  prepareFirebaseData()
+    .then(() => {
+      init();
+      applyLibraryBranding();
+    })
+    .catch(error => {
+      console.error('Firebase data loading error:', error);
 
-    applyLibraryBranding();
-  }
+      wisdomAppInitialized = false;
+alert('Firebase Error Code: ' + (error.code || 'No Code') +
+      '\nDetails: ' + (error.message || error));
+
+      alert(
+  'Firebase Error:\n' +
+  (error.message || error.code || 'अज्ञात समस्या')
+);
+    });
+}
 }
 
 window.startWisdomApp = startApp;
