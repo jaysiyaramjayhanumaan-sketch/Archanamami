@@ -478,6 +478,7 @@ function loadSeats() {
 
 function saveToStorage() {
   localStorage.setItem('seats', JSON.stringify(seats));
+  syncSeatsToFirebase();
 }
 function createId(prefix = 'adm') {
   if (window.crypto?.randomUUID) return `${prefix}_${window.crypto.randomUUID()}`;
@@ -580,6 +581,7 @@ function makeAdmissionRecord(seat, legacy = false) {
 
 function saveAdmissionHistory() {
   localStorage.setItem('admissionHistory', JSON.stringify(admissionHistory));
+  syncAdmissionHistoryToFirebase();
 }
 
 function findActiveAdmission(studentId) {
@@ -1954,6 +1956,62 @@ async function saveAdmissionToFirebase(record) {
     .doc(String(record.id || record.studentId))
     .set(record);
 }
+
+/* -------- TWO WAY FIREBASE SAVE -------- */
+
+let firebaseWriteQueue = Promise.resolve();
+
+function queueFirebaseSync(collectionName, records, getId) {
+  if (
+    !window.WisdomLicense?.authorized ||
+    !getCustomerUID() ||
+    !window.firebaseDb
+  ) return;
+
+  const data = records.map(record => ({
+    id: String(getId(record)),
+    data: record
+  })).filter(item => item.id && item.id !== 'undefined');
+
+  firebaseWriteQueue = firebaseWriteQueue.then(async () => {
+    const customerRef = getCustomerDataRef();
+
+    for (let i = 0; i < data.length; i += 400) {
+      const batch = window.firebaseDb.batch();
+
+      data.slice(i, i + 400).forEach(item => {
+        const docRef = customerRef
+          .collection(collectionName)
+          .doc(item.id);
+
+        batch.set(docRef, item.data);
+      });
+
+      await batch.commit();
+    }
+
+    console.log(collectionName + ' Firebase में सेव हो गया।');
+  }).catch(error => {
+    console.error(collectionName + ' Firebase Save Error:', error);
+  });
+}
+
+function syncSeatsToFirebase() {
+  queueFirebaseSync(
+    'seats',
+    seats,
+    seat => seat.seatNo
+  );
+}
+
+function syncAdmissionHistoryToFirebase() {
+  queueFirebaseSync(
+    'admissionHistory',
+    admissionHistory,
+    record => record.id || record.studentId
+  );
+}
+
 
 async function loadFirebaseSeats() {
   const ref = getCustomerDataRef();
