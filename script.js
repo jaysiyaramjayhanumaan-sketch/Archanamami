@@ -323,6 +323,67 @@ function normalizeSeat(s, i) {
     studentId: s?.studentId || ''
   };
 }
+/* -------- FIREBASE DATA DOWNLOAD -------- */
+
+async function downloadFirebaseData() {
+  const uid = window.firebaseAuth?.currentUser?.uid;
+
+  if (!uid || !window.firebaseDb) {
+    throw new Error('Firebase Login उपलब्ध नहीं है।');
+  }
+
+  const customerRef = window.firebaseDb
+    .collection('customerData')
+    .doc(uid);
+
+  const [seatSnapshot, historySnapshot] = await Promise.all([
+    customerRef.collection('seats').get(),
+    customerRef.collection('admissionHistory').get()
+  ]);
+
+  return {
+    seats: seatSnapshot.docs.map(doc => doc.data()),
+    admissionHistory: historySnapshot.docs.map(doc => doc.data())
+  };
+}
+async function checkFirebaseData() {
+  const remote = await downloadFirebaseData();
+
+  console.log('Firebase में सीटें:', remote.seats.length);
+  console.log('Firebase में Admission History:', remote.admissionHistory.length);
+
+  alert(
+    'Firebase में सीटें: ' + remote.seats.length +
+    '\nAdmission History: ' + remote.admissionHistory.length
+  );
+}
+async function prepareFirebaseData() {
+  const remote = await downloadFirebaseData();
+
+  // सीटों का अधूरा डेटा मिलने पर Local Storage न बदलें।
+  if (
+    remote.seats.length > 0 &&
+    remote.seats.length !== DEFAULT_SEAT_COUNT
+  ) {
+    throw new Error('Firebase में सीटों का रिकॉर्ड अधूरा है।');
+  }
+
+  if (remote.seats.length === DEFAULT_SEAT_COUNT) {
+    seats = remote.seats.map(normalizeSeat);
+    localStorage.setItem('seats', JSON.stringify(seats));
+  }
+
+  // History खाली हो तो पुरानी Local History सुरक्षित रखें।
+  if (remote.admissionHistory.length > 0) {
+    admissionHistory = remote.admissionHistory;
+    localStorage.setItem(
+      'admissionHistory',
+      JSON.stringify(admissionHistory)
+    );
+  }
+
+  return true;
+}
 
 function loadSeats() {
   try {
@@ -343,7 +404,6 @@ function loadSeats() {
 function saveToStorage() {
   localStorage.setItem('seats', JSON.stringify(seats));
 }
-
 function createId(prefix = 'adm') {
   if (window.crypto?.randomUUID) return `${prefix}_${window.crypto.randomUUID()}`;
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
@@ -1786,6 +1846,55 @@ function setFilter(filter) {
   document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === filter));
   renderSeats(filter !== 'all', filter);
 }
+/* -------- FIREBASE SEAT SYNC -------- */
+
+function getCustomerUID() {
+  return window.firebaseAuth?.currentUser?.uid || '';
+}
+
+function getCustomerDataRef() {
+  const uid = getCustomerUID();
+
+  if (!uid || !window.firebaseDb) {
+    throw new Error('Firebase customer login नहीं मिला।');
+  }
+
+  return window.firebaseDb
+    .collection('customerData')
+    .doc(uid);
+}
+
+async function saveSeatToFirebase(seat) {
+  const ref = getCustomerDataRef();
+
+  await ref.collection('seats')
+    .doc(String(seat.seatNo))
+    .set(seat);
+}
+
+async function saveAdmissionToFirebase(record) {
+  const ref = getCustomerDataRef();
+
+  await ref.collection('admissionHistory')
+    .doc(String(record.id || record.studentId))
+    .set(record);
+}
+
+async function loadFirebaseSeats() {
+  const ref = getCustomerDataRef();
+
+  const snapshot = await ref.collection('seats').get();
+
+  return snapshot.docs.map(doc => doc.data());
+}
+
+async function loadFirebaseAdmissionHistory() {
+  const ref = getCustomerDataRef();
+
+  const snapshot = await ref.collection('admissionHistory').get();
+
+  return snapshot.docs.map(doc => doc.data());
+}
 
 function init() {
   createAdmissionHistoryUI();
@@ -1831,16 +1940,54 @@ function init() {
   $('editMonths').addEventListener('change', updateDueDate);
   $('editAdmissionDate').addEventListener('change', updateDueDate);
   $('editMobile').addEventListener('input', updateContactLinks);
-  $('editPhoto').addEventListener('change', e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      $('photoPreview').src = ev.target.result;
+ $('editPhoto').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    alert('कृपया सही फोटो चुनें।');
+    e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = ev => {
+    const img = new Image();
+
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const maxSize = 320;
+
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height && width > maxSize) {
+        height = Math.round(height * maxSize / width);
+        width = maxSize;
+      } else if (height > maxSize) {
+        width = Math.round(width * maxSize / height);
+        height = maxSize;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const compressedPhoto = canvas.toDataURL('image/jpeg', 0.5);
+
+      $('photoPreview').src = compressedPhoto;
       $('photoPlaceholder').style.display = 'none';
     };
-    reader.readAsDataURL(file);
-  });
+
+    img.onerror = () => alert('फोटो लोड नहीं हो सकी।');
+    img.src = ev.target.result;
+  };
+
+  reader.readAsDataURL(file);
+});
   $('removePhotoBtn').addEventListener('click', () => {
     $('photoPreview').src = '';
     $('photoPlaceholder').style.display = 'block';
@@ -1960,12 +2107,21 @@ function startApp() {
 
   if (!wisdomAppInitialized) {
 
-    wisdomAppInitialized = true;
+  wisdomAppInitialized = true;
 
-    init();
+  prepareFirebaseData()
+    .then(() => {
+      init();
+      applyLibraryBranding();
+    })
+    .catch(error => {
+      console.error('Firebase data loading error:', error);
 
-    applyLibraryBranding();
-  }
+      wisdomAppInitialized = false;
+
+      alert('Firebase से डेटा लोड नहीं हुआ। इंटरनेट जाँचें और दोबारा Login करें।');
+    });
+}
 }
 
 window.startWisdomApp = startApp;
