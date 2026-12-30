@@ -4,6 +4,7 @@
    New localStorage key: admissionHistory
 */
 'use strict';
+let isApplyingFirebaseUpdate = false;
 
 const DEFAULT_SEAT_COUNT = 56;
 let seats = loadSeats();
@@ -1966,7 +1967,7 @@ async function saveAdmissionToFirebase(record) {
 /* -------- TWO WAY FIREBASE SAVE -------- */
 
 let firebaseWriteQueue = Promise.resolve();
-let isApplyingFirebaseUpdate = false;
+
 
 
 function queueFirebaseSync(collectionName, records, getId) {
