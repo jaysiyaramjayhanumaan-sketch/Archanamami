@@ -360,27 +360,102 @@ async function checkFirebaseData() {
 async function prepareFirebaseData() {
   const remote = await downloadFirebaseData();
 
-  // सीटों का अधूरा डेटा मिलने पर Local Storage न बदलें।
+  // Firebase खाली है तो पहले मोबाइल का पुराना डेटा अपलोड करें।
   if (
-    remote.seats.length > 0 &&
-    remote.seats.length !== DEFAULT_SEAT_COUNT
+    remote.seats.length === 0 &&
+    remote.admissionHistory.length === 0
   ) {
+    const occupiedSeats = seats.filter(isOccupied).length;
+
+    // खाली कंप्यूटर से गलती से डेटा अपलोड न हो।
+    if (
+      seats.length !== DEFAULT_SEAT_COUNT ||
+      occupiedSeats === 0 ||
+      admissionHistory.length === 0
+    ) {
+      console.log('इस डिवाइस में अपलोड करने के लिए पूरा डेटा नहीं मिला।');
+      return false;
+    }
+
+    const confirmed = confirm(
+      'Firebase अभी खाली है।\n\n' +
+      'इस डिवाइस का ' + seats.length + ' सीटों का डेटा और ' +
+      admissionHistory.length + ' Admission History रिकॉर्ड Firebase में अपलोड करें?'
+    );
+
+    if (!confirmed) return false;
+
+    const customerRef = getCustomerDataRef();
+    const documents = [];
+
+    seats.forEach(seat => {
+      documents.push({
+        ref: customerRef.collection('seats').doc(String(seat.seatNo)),
+        data: seat
+      });
+    });
+
+    admissionHistory.forEach(record => {
+      if (!record.id) {
+        throw new Error('Admission History में एक रिकॉर्ड की ID नहीं मिली।');
+      }
+
+      documents.push({
+        ref: customerRef.collection('admissionHistory').doc(String(record.id)),
+        data: record
+      });
+    });
+
+    // 1 MiB Firestore सीमा से पहले बड़ी फाइल रोकें।
+    for (const item of documents) {
+      const size = new TextEncoder().encode(
+        JSON.stringify(item.data)
+      ).length;
+
+      if (size > 900 * 1024) {
+        throw new Error(
+          'एक रिकॉर्ड बहुत बड़ा है। Seat/Admission ID: ' +
+          item.ref.id + '. उसकी फोटो छोटी करनी होगी।'
+        );
+      }
+    }
+
+    // एक बार में अधिकतम 400 रिकॉर्ड अपलोड करें।
+    for (let i = 0; i < documents.length; i += 400) {
+      const batch = window.firebaseDb.batch();
+      documents.slice(i, i + 400).forEach(item => {
+        batch.set(item.ref, item.data);
+      });
+      await batch.commit();
+    }
+
+    alert('आपका पुराना डेटा Firebase में सफलतापूर्वक अपलोड हो गया।');
+
+    return true;
+  }
+
+  // आधा डेटा मिलने पर अपने आप बदलाव न करें।
+  if (
+    remote.seats.length === 0 ||
+    remote.admissionHistory.length === 0
+  ) {
+    throw new Error(
+      'Firebase में अधूरा डेटा मिला है। पहले डेटा की जाँच जरूरी है।'
+    );
+  }
+
+  if (remote.seats.length !== DEFAULT_SEAT_COUNT) {
     throw new Error('Firebase में सीटों का रिकॉर्ड अधूरा है।');
   }
 
-  if (remote.seats.length === DEFAULT_SEAT_COUNT) {
-    seats = remote.seats.map(normalizeSeat);
-    localStorage.setItem('seats', JSON.stringify(seats));
-  }
+  seats = remote.seats.map(normalizeSeat);
+  admissionHistory = remote.admissionHistory;
 
-  // History खाली हो तो पुरानी Local History सुरक्षित रखें।
-  if (remote.admissionHistory.length > 0) {
-    admissionHistory = remote.admissionHistory;
-    localStorage.setItem(
-      'admissionHistory',
-      JSON.stringify(admissionHistory)
-    );
-  }
+  localStorage.setItem('seats', JSON.stringify(seats));
+  localStorage.setItem(
+    'admissionHistory',
+    JSON.stringify(admissionHistory)
+  );
 
   return true;
 }
