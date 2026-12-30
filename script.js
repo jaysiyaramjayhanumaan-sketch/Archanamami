@@ -2194,7 +2194,10 @@ function startApp() {
 
       wisdomAppInitialized = false;
 
-      alert('Firebase से डेटा लोड नहीं हुआ। इंटरनेट जाँचें और दोबारा Login करें।');
+      alert(
+  'Firebase Error:\n' +
+  (error.message || error.code || 'अज्ञात समस्या')
+);
     });
 }
 }
