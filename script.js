@@ -1971,6 +1971,65 @@ async function loadFirebaseAdmissionHistory() {
   return snapshot.docs.map(doc => doc.data());
 }
 
+/* -------- FIREBASE REAL-TIME LISTENERS -------- */
+
+let unsubscribeSeats = null;
+let unsubscribeHistory = null;
+
+function startFirebaseRealtimeSync() {
+  const customerRef = getCustomerDataRef();
+
+  // पुराने listeners बंद करें
+  if (unsubscribeSeats) unsubscribeSeats();
+  if (unsubscribeHistory) unsubscribeHistory();
+
+  // Seat Management का Live Sync
+  unsubscribeSeats = customerRef.collection('seats')
+    .onSnapshot(snapshot => {
+      if (snapshot.empty) return;
+
+      const remoteSeats = snapshot.docs.map(doc =>
+        normalizeSeat(doc.data())
+      );
+
+      seats = remoteSeats;
+
+      while (seats.length < DEFAULT_SEAT_COUNT) {
+        seats.push(emptySeat(seats.length + 1));
+      }
+
+      seats.sort((a, b) => Number(a.seatNo) - Number(b.seatNo));
+
+      localStorage.setItem('seats', JSON.stringify(seats));
+
+      renderSeats();
+      renderAlerts();
+      refreshSearchResult();
+      updateMonthlyDashboardStats();
+
+    }, error => {
+      console.error('Seat Live Sync Error:', error);
+    });
+
+  // Admission History का Live Sync
+  unsubscribeHistory = customerRef.collection('admissionHistory')
+    .onSnapshot(snapshot => {
+      admissionHistory = snapshot.docs.map(doc => doc.data());
+
+      localStorage.setItem(
+        'admissionHistory',
+        JSON.stringify(admissionHistory)
+      );
+
+      renderAdmissionHistory();
+      updateMonthlyDashboardStats();
+
+    }, error => {
+      console.error('Admission History Live Sync Error:', error);
+    });
+}
+
+
 function init() {
   createAdmissionHistoryUI();
   $('todayLabel').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
@@ -2187,6 +2246,7 @@ function startApp() {
   prepareFirebaseData()
     .then(() => {
       init();
+      startFirebaseRealtimeSync();
       applyLibraryBranding();
     })
     .catch(error => {
