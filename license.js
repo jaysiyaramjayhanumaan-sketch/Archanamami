@@ -14,7 +14,10 @@
   const ADMIN_UID = "mV3gTCz1tDfEZhLEakdRJM6S9Wy1";
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const auth = firebase.auth();
-  const db = firebase.firestore();
+const db = firebase.firestore();
+
+window.firebaseAuth = auth;
+window.firebaseDb = db;
   const gate = document.getElementById('licenseGate');
   const form = document.getElementById('customerLoginForm');
   const message = document.getElementById('licenseMessage');
