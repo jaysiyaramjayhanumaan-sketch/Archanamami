@@ -5,7 +5,6 @@
 */
 'use strict';
 var isApplyingFirebaseUpdate = false;
-
 const DEFAULT_SEAT_COUNT = 56;
 let seats = loadSeats();
 let admissionHistory = loadAdmissionHistory();
@@ -2037,6 +2036,82 @@ async function loadFirebaseAdmissionHistory() {
 
   return snapshot.docs.map(doc => doc.data());
 }
+/* -------- AUTOMATIC DAILY FIREBASE BACKUP -------- */
+
+async function createDailyFirebaseBackup() {
+  if (
+    !window.WisdomLicense?.authorized ||
+    !getCustomerUID() ||
+    !window.firebaseDb
+  ) return;
+
+  try {
+    const customerRef = getCustomerDataRef();
+
+    const now = new Date();
+    const backupDate =
+      now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+
+    const backupRef = customerRef
+      .collection('backups')
+      .doc(backupDate);
+
+    const existingBackup = await backupRef.get();
+
+    // आज का बैकअप पहले से है तो दोबारा नहीं बनाएँ
+    if (existingBackup.exists) {
+      console.log('आज का Backup पहले से मौजूद है।');
+      return;
+    }
+
+    const [seatSnapshot, historySnapshot] = await Promise.all([
+      customerRef.collection('seats').get(),
+      customerRef.collection('admissionHistory').get()
+    ]);
+
+    const allRecords = [
+      ...seatSnapshot.docs.map(doc => ({
+        collection: 'seats',
+        id: doc.id,
+        data: doc.data()
+      })),
+      ...historySnapshot.docs.map(doc => ({
+        collection: 'admissionHistory',
+        id: doc.id,
+        data: doc.data()
+      }))
+    ];
+
+    for (let i = 0; i < allRecords.length; i += 400) {
+      const batch = window.firebaseDb.batch();
+
+      allRecords.slice(i, i + 400).forEach(item => {
+        const docRef = backupRef
+          .collection(item.collection)
+          .doc(item.id);
+
+        batch.set(docRef, item.data);
+      });
+
+      await batch.commit();
+    }
+
+    await backupRef.set({
+      backupDate: backupDate,
+      seatCount: seatSnapshot.size,
+      admissionHistoryCount: historySnapshot.size,
+      createdAt: new Date().toISOString(),
+      status: 'completed'
+    });
+
+    console.log('Daily Firebase Backup सफल हुआ।');
+
+  } catch (error) {
+    console.error('Automatic Backup Error:', error);
+  }
+}
 
 /* -------- FIREBASE REAL-TIME LISTENERS -------- */
 
@@ -2318,9 +2393,10 @@ function startApp() {
 
   prepareFirebaseData()
     .then(() => {
-      init();
-      startFirebaseRealtimeSync();
-      applyLibraryBranding();
+     init();
+startFirebaseRealtimeSync();
+createDailyFirebaseBackup();
+applyLibraryBranding();
     })
     .catch(error => {
       console.error('Firebase data loading error:', error);
