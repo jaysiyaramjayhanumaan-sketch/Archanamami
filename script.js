@@ -478,7 +478,10 @@ function loadSeats() {
 
 function saveToStorage() {
   localStorage.setItem('seats', JSON.stringify(seats));
-  syncSeatsToFirebase();
+
+  if (!isApplyingFirebaseUpdate) {
+    syncSeatsToFirebase();
+  }
 }
 function createId(prefix = 'adm') {
   if (window.crypto?.randomUUID) return `${prefix}_${window.crypto.randomUUID()}`;
@@ -581,7 +584,10 @@ function makeAdmissionRecord(seat, legacy = false) {
 
 function saveAdmissionHistory() {
   localStorage.setItem('admissionHistory', JSON.stringify(admissionHistory));
-  syncAdmissionHistoryToFirebase();
+
+  if (!isApplyingFirebaseUpdate) {
+    syncAdmissionHistoryToFirebase();
+  }
 }
 
 function findActiveAdmission(studentId) {
