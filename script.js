@@ -4,7 +4,7 @@
    New localStorage key: admissionHistory
 */
 'use strict';
-let isApplyingFirebaseUpdate = false;
+var isApplyingFirebaseUpdate = false;
 
 const DEFAULT_SEAT_COUNT = 56;
 let seats = loadSeats();
