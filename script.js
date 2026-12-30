@@ -2061,15 +2061,25 @@ async function createDailyFirebaseBackup() {
     const existingBackup = await backupRef.get();
 
     // आज का बैकअप पहले से है तो दोबारा नहीं बनाएँ
-    if (existingBackup.exists) {
-      console.log('आज का Backup पहले से मौजूद है।');
-      return;
-    }
+    if (
+  existingBackup.exists &&
+  existingBackup.data()?.includesPayments === true
+) {
+  console.log('आज का पूरा Backup पहले से मौजूद है।');
+  return;
+}
 
     const [seatSnapshot, historySnapshot] = await Promise.all([
       customerRef.collection('seats').get(),
       customerRef.collection('admissionHistory').get()
     ]);
+const paymentsData = JSON.parse(
+  localStorage.getItem('payments') || '[]'
+);
+
+const paymentRecords = Array.isArray(paymentsData)
+  ? paymentsData
+  : Object.values(paymentsData || {});
 
     const allRecords = [
       ...seatSnapshot.docs.map(doc => ({
@@ -2082,6 +2092,12 @@ async function createDailyFirebaseBackup() {
         id: doc.id,
         data: doc.data()
       }))
+,
+...paymentRecords.map((record, index) => ({
+  collection: 'payments',
+  id: String(record.id || record.paymentId || index),
+  data: record
+}))
     ];
 
     for (let i = 0; i < allRecords.length; i += 400) {
@@ -2099,12 +2115,14 @@ async function createDailyFirebaseBackup() {
     }
 
     await backupRef.set({
-      backupDate: backupDate,
-      seatCount: seatSnapshot.size,
-      admissionHistoryCount: historySnapshot.size,
-      createdAt: new Date().toISOString(),
-      status: 'completed'
-    });
+  backupDate: backupDate,
+  seatCount: seatSnapshot.size,
+  admissionHistoryCount: historySnapshot.size,
+  paymentCount: paymentRecords.length,
+  includesPayments: true,
+  createdAt: new Date().toISOString(),
+  status: 'completed'
+});
 
     console.log('Daily Firebase Backup सफल हुआ।');
 
