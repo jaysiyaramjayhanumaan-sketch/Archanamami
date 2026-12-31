@@ -808,13 +808,119 @@ function renderSeats(showEmptyOnly = false, filter = currentFilter) {
   if (!grid.children.length) grid.innerHTML = '<div class="empty-alert">No seats found in this view.</div>';
   updateStats();
 }
+// -------- SEAT EDIT CONFLICT PROTECTION --------
 
-function editSeatByNo(seatNo) {
-  const index = seats.findIndex(s => Number(s.seatNo) === Number(seatNo));
-  if (index >= 0) editSeat(index);
+let activeSeatLockRef = null;
+let activeSeatLockOwner = null;
+
+function getSeatEditDeviceId() {
+  let id = localStorage.getItem('wisdomEditDeviceId');
+
+  if (!id) {
+    id = 'device-' + Date.now() + '-' +
+      Math.random().toString(36).slice(2);
+    localStorage.setItem('wisdomEditDeviceId', id);
+  }
+
+  return id;
 }
 
-function editSeat(index) {
+async function acquireSeatEditLock(seatNo) {
+  const customerRef = getCustomerDataRef();
+  const deviceId = getSeatEditDeviceId();
+
+  const lockRef = customerRef
+    .collection('editLocks')
+    .doc('seat_' + seatNo);
+
+  await firebase.firestore().runTransaction(async transaction => {
+    const doc = await transaction.get(lockRef);
+    const now = Date.now();
+
+    if (doc.exists) {
+      const lock = doc.data();
+
+      if (
+        lock.deviceId !== deviceId &&
+        lock.expiresAt > now
+      ) {
+        throw new Error(
+          'यह सीट दूसरे डिवाइस पर Edit हो रही है।'
+        );
+      }
+    }
+
+    transaction.set(lockRef, {
+      deviceId: deviceId,
+      seatNo: seatNo,
+      expiresAt: now + (30 * 60 * 1000),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  });
+
+  activeSeatLockRef = lockRef;
+  activeSeatLockOwner = deviceId;
+}
+
+async function releaseSeatEditLock() {
+  if (!activeSeatLockRef) return;
+
+  const lockRef = activeSeatLockRef;
+  const deviceId = activeSeatLockOwner;
+
+  activeSeatLockRef = null;
+  activeSeatLockOwner = null;
+
+  try {
+    await firebase.firestore().runTransaction(async transaction => {
+      const doc = await transaction.get(lockRef);
+
+      if (doc.exists && doc.data().deviceId === deviceId) {
+        transaction.delete(lockRef);
+      }
+    });
+  } catch (error) {
+    console.error('Seat Lock Release Error:', error);
+  }
+}
+
+async function editSeatByNo(seatNo) {
+  const index = seats.findIndex(
+    s => Number(s.seatNo) === Number(seatNo)
+  );
+
+  if (index >= 0) await editSeat(index);
+}
+
+async function editSeat(index) {
+  const seat = seats[index];
+  if (!seat) return;
+
+  try {
+    await acquireSeatEditLock(seat.seatNo);
+  } catch (error) {
+    alert(error.message || 'यह सीट दूसरे डिवाइस पर Edit हो रही है।');
+    return;
+  }
+
+  editIndex = index;
+
+  refreshTransferSeatOptions();
+
+  ['Name', 'Mobile', 'AdmissionDate', 'Months', 'DueDate', 'Fees', 'Outstanding', 'Remark'].forEach(field => {
+    const key = field.charAt(0).toLowerCase() + field.slice(1);
+    const el = $('edit' + field);
+    if (el) el.value = seat[key] ?? '';
+  });
+
+  if ($('photoPreview')) $('photoPreview').src = seat.photo || '';
+  if ($('photoPlaceholder')) $('photoPlaceholder').style.display = seat.photo ? 'none' : 'block';
+  if ($('editPhoto')) $('editPhoto').value = '';
+
+  updateContactLinks();
+  $('editModal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
   editIndex = index;
   const seat = seats[index];
   if (!seat) return;
@@ -836,6 +942,8 @@ function closeModal() {
   $('editModal').style.display = 'none';
   document.body.style.overflow = '';
   editIndex = null;
+
+  releaseSeatEditLock();
 }
 
 function updateDueDate() {
