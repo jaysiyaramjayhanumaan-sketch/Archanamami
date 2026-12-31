@@ -921,22 +921,7 @@ async function editSeat(index) {
   $('editModal').style.display = 'flex';
   document.body.style.overflow = 'hidden';
 }
-  editIndex = index;
-  const seat = seats[index];
-  if (!seat) return;
-  refreshTransferSeatOptions();
-  ['Name', 'Mobile', 'AdmissionDate', 'Months', 'DueDate', 'Fees', 'Outstanding', 'Remark'].forEach(field => {
-    const key = field.charAt(0).toLowerCase() + field.slice(1);
-    const el = $('edit' + field);
-    if (el) el.value = seat[key] ?? '';
-  });
-  if ($('photoPreview')) $('photoPreview').src = seat.photo || '';
-  if ($('photoPlaceholder')) $('photoPlaceholder').style.display = seat.photo ? 'none' : 'block';
-  if ($('editPhoto')) $('editPhoto').value = '';
-  updateContactLinks();
-  $('editModal').style.display = 'flex';
-  document.body.style.overflow = 'hidden';
-}
+  
 
 function closeModal() {
   $('editModal').style.display = 'none';
